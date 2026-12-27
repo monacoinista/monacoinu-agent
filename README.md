@@ -68,7 +68,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 | :--- | :--- |
 | `MONACHAYA_BEARER_TOKEN` | モナ茶屋「設定 > エージェント」で発行した個人トークン（`delegate` または `draft` スコープ） |
 | `GEMINI_API_KEY` | Google AI Studio で発行した Gemini API キー |
-| `NOTIFY_WEBHOOK_URL` | （任意）結果の公開サマリー JSON を送る HTTPS Webhook |
+| `NOTIFY_WEBHOOK_URL` | （任意）成功・下書き・エラー等を通知する HTTPS Webhook URL（Discord / Slack / Google Chat 自動判別） |
 
 ### 3. GitHub Variables を登録
 **Settings → Secrets and variables → Actions → Variables** に登録：
@@ -97,6 +97,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 | `ALLOW_SHARE_MASTER_ADDRESS` | `false` | `true` にするとモナカード配布企画等でマスター代理としてアドレスを完全一致で提示可 |
 | `MASTER_MONACOIN_ADDRESS` | 空（`owner_address` を自動利用） | 代理提示に使うマスターのモナコインアドレスを明示指定する場合に設定 |
 | `LOG_POST_URL` | `false` | `true` にするとログに `postUrl` を出力（Private 運用・ローカル時のみ推奨） |
+| `NOTIFY_EVENTS` | `posted,draft_created,error` | Webhook 通知する結果（`all` で全件、`none` で無効） |
 | `POST_MODE` | `guest` | `guest`（委任投稿）または `draft`（下書き作成のみ） |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | 優先利用する Gemini モデル名 |
 | `IDEMPOTENCY_PREFIX` | `monachaya-agent` | 二重投稿防止キーの接頭辞 |

@@ -102,6 +102,7 @@ jobs:
           POST_MODE: ${{ inputs.post_mode || vars.POST_MODE || 'guest' }}
           IDEMPOTENCY_PREFIX: ${{ vars.IDEMPOTENCY_PREFIX || 'monachaya-agent' }}
           BLOG_RSS_URL: ${{ vars.BLOG_RSS_URL }}
+          NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS || 'posted,draft_created,error' }}
           SCHEDULE_JITTER_MAX_MIN: ${{ vars.SCHEDULE_JITTER_MAX_MIN || '15' }}
           AM_TARGET_HOUR: ${{ vars.AM_TARGET_HOUR || '' }}
           PM_TARGET_HOUR: ${{ vars.PM_TARGET_HOUR || '' }}

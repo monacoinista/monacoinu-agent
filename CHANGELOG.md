@@ -10,6 +10,14 @@
 
 ---
 
+## [2.1.2] - 2026-12-27
+
+### 改善
+- **Discord / Slack / Google Chat Webhook 自動判別**: `NOTIFY_WEBHOOK_URL` の URL から Discord（`{ content }`）と Slack / Google Chat（`{ text }`）を自動判別し、スマホで読みやすい日本語メッセージで通知するよう改善。Fork した利用者それぞれが自分の Secrets に設定するだけで利用可能。
+- **`NOTIFY_EVENTS` 変数による通知絞り込み**: 既定値を `posted,draft_created,error` に変更し、通常の見送り（`skipped`）や `dry_run` で通知が鳴り続けないように調整（`all` で全件通知、`none` で無効化）。`postUrl` は `LOG_POST_URL=true` の時のみ含め、プライバシー保護を維持。
+
+---
+
 ## [2.1.1] - 2026-12-27
 
 ### 改善

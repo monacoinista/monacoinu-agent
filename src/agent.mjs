@@ -231,16 +231,86 @@ export async function pickThread(
   };
 }
 
-async function notifyWebhook(webhookUrl, safeSummary, fetchImpl = fetch) {
+export function isDiscordWebhook(webhookUrl) {
+  return /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\//i.test(
+    String(webhookUrl || '').trim()
+  );
+}
+
+export function shouldNotifyResult(result, notifyEvents = 'posted,draft_created,error') {
+  const raw = String(notifyEvents || '').trim().toLowerCase();
+  if (!raw || raw === 'none' || raw === 'off' || raw === 'false') return false;
+  if (raw === 'all' || raw === '*') return true;
+  const allowed = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return allowed.includes(String(result || '').trim().toLowerCase());
+}
+
+export function formatNotificationMessage(safeSummary = {}, personaName = '') {
+  const label = personaName ? `【${personaName}】` : '【monacoinu-agent】';
+  const r = safeSummary.result || 'unknown';
+  const ver = safeSummary.version ? `v${safeSummary.version}` : '';
+  const slot = safeSummary.slot || '';
+  const headParts = [label, ver, slot].filter(Boolean).join(' ');
+
+  if (r === 'posted') {
+    const details = [
+      safeSummary.role ? `ロール: ${safeSummary.role}` : '',
+      Number.isInteger(safeSummary.bodyLen) ? `${safeSummary.bodyLen}字` : '',
+      safeSummary.model ? `モデル: ${safeSummary.model}` : '',
+      Number.isInteger(safeSummary.dailyPostsToday) && Number.isInteger(safeSummary.dailyPostLimit)
+        ? `本日 ${safeSummary.dailyPostsToday}/${safeSummary.dailyPostLimit}`
+        : '',
+    ].filter(Boolean);
+    const lines = [`${headParts} ✅ 書き込み成功`];
+    if (details.length) lines.push(details.join(' / '));
+    if (safeSummary.postUrl) lines.push(safeSummary.postUrl);
+    return lines.join('\n');
+  }
+  if (r === 'draft_created') {
+    const details = [
+      Number.isInteger(safeSummary.bodyLen) ? `${safeSummary.bodyLen}字` : '',
+      safeSummary.model ? `モデル: ${safeSummary.model}` : '',
+    ].filter(Boolean);
+    const lines = [`${headParts} 📝 下書き作成`];
+    if (details.length) lines.push(details.join(' / '));
+    if (safeSummary.postUrl) lines.push(safeSummary.postUrl);
+    return lines.join('\n');
+  }
+  if (r === 'error' || r === 'unknown') {
+    const err = safeSummary.errorCode || safeSummary.reason || r;
+    return `${headParts} ⚠️ エラー (${err})`;
+  }
+  const extra = safeSummary.detailReason
+    ? `${safeSummary.reason || r} (${safeSummary.detailReason})`
+    : safeSummary.reason || r;
+  return `${headParts} ℹ️ ${r}: ${extra}`;
+}
+
+export function buildWebhookPayload(webhookUrl, safeSummary = {}, personaName = '') {
+  const message = formatNotificationMessage(safeSummary, personaName);
+  if (isDiscordWebhook(webhookUrl)) {
+    return { content: message };
+  }
+  return { text: message };
+}
+
+async function notifyWebhook(
+  webhookUrl,
+  safeSummary,
+  fetchImpl = fetch,
+  { personaName = '', notifyEvents = 'posted,draft_created,error' } = {}
+) {
   const clean = String(webhookUrl || '').trim();
   if (!clean || !/^https:\/\//i.test(clean)) return;
+  if (!shouldNotifyResult(safeSummary?.result, notifyEvents)) return;
   try {
     await fetchImpl(clean, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: `[monacoinu-agent] ${JSON.stringify(safeSummary)}`,
-      }),
+      body: JSON.stringify(buildWebhookPayload(clean, safeSummary, personaName)),
     });
   } catch {
     // Ignore webhook failures so agent result is preserved
@@ -305,10 +375,17 @@ export async function runSlot(config = {}, deps = {}) {
     dryRun,
   };
 
+  const notifyEvents =
+    config.notifyEvents !== undefined ? config.notifyEvents : 'posted,draft_created,error';
+  let activePersonaName = String(config.personaName || '').trim();
+
   const finish = async (fields, previewBody) => {
     const summary = sanitizePublicLog({ ...baseLog, ...fields }, { includePostUrl: logPostUrl });
     if (config.notifyWebhookUrl) {
-      await notifyWebhook(config.notifyWebhookUrl, summary, fetchImpl);
+      await notifyWebhook(config.notifyWebhookUrl, summary, fetchImpl, {
+        personaName: activePersonaName,
+        notifyEvents,
+      });
     }
     return previewBody !== undefined ? { summary, previewBody } : { summary };
   };
@@ -320,6 +397,7 @@ export async function runSlot(config = {}, deps = {}) {
       personaNameOverride: config.personaName || '',
       curiosityLevelOverride: config.curiosityLevel || '',
     });
+  activePersonaName = persona.personaName || activePersonaName;
 
   // Zero-Clone Guard: block live posting when PERSONA_NAME is blank
   if (!dryRun && !persona.isConfigured) {

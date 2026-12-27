@@ -4,7 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { runSlot, buildIdempotencyKey } from '../src/agent.mjs';
+import {
+  runSlot,
+  buildIdempotencyKey,
+  buildWebhookPayload,
+  shouldNotifyResult,
+} from '../src/agent.mjs';
 import { createGeminiClient } from '../src/gemini-client.mjs';
 import { AGENT_VERSION } from '../src/version.mjs';
 
@@ -1227,4 +1232,71 @@ test('runSlot honors custom Layer 2 role and roomReading toggles while Layer 1 s
     assert.equal(rForeign.summary.reason, 'body_invalid_foreign_wallet_address');
     assert.equal(mcpForeign.calls.some((c) => c.name === 'post_guest'), false);
   });
+});
+
+test('webhook notifications auto-detect Discord vs Slack and honor NOTIFY_EVENTS', async () => {
+  assert.equal(shouldNotifyResult('posted'), true);
+  assert.equal(shouldNotifyResult('draft_created'), true);
+  assert.equal(shouldNotifyResult('error'), true);
+  assert.equal(shouldNotifyResult('skipped'), false);
+  assert.equal(shouldNotifyResult('dry_run'), false);
+  assert.equal(shouldNotifyResult('skipped', 'all'), true);
+  assert.equal(shouldNotifyResult('posted', 'none'), false);
+
+  const discordPayload = buildWebhookPayload(
+    'https://discord.com/api/webhooks/123/abc',
+    {
+      version: '2.1.2',
+      slot: 'pm',
+      result: 'posted',
+      role: 'casual_note',
+      bodyLen: 88,
+      model: 'gemini-3.5-flash-lite',
+      dailyPostsToday: 1,
+      dailyPostLimit: 2,
+    },
+    'モナコイヌ2.0'
+  );
+  assert.ok(typeof discordPayload.content === 'string');
+  assert.equal(discordPayload.text, undefined);
+  assert.match(discordPayload.content, /書き込み成功/);
+  assert.match(discordPayload.content, /モナコイヌ2\.0/);
+  assert.match(discordPayload.content, /88字/);
+
+  const slackPayload = buildWebhookPayload(
+    'https://hooks.slack.com/services/T00/B00/XXX',
+    { version: '2.1.2', slot: 'am', result: 'draft_created', bodyLen: 55, model: 'gemini-3.6-flash' },
+    'モナコイヌ2.0'
+  );
+  assert.ok(typeof slackPayload.text === 'string');
+  assert.equal(slackPayload.content, undefined);
+  assert.match(slackPayload.text, /下書き作成/);
+
+  // runSlot sends webhook on posted and skips webhook on dry_run by default
+  const sent = [];
+  const captureFetch = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body) });
+    return { status: 204 };
+  };
+  await runSlot(
+    {
+      ...BASE_CONFIG,
+      dryRun: true,
+      notifyWebhookUrl: 'https://discord.com/api/webhooks/123/abc',
+    },
+    { mcpClient: makeFakeMcp(), geminiClient: makeFakeGemini(), fetchImpl: captureFetch, now: FIXED_NOW }
+  );
+  assert.equal(sent.length, 0);
+
+  await runSlot(
+    {
+      ...BASE_CONFIG,
+      dryRun: false,
+      notifyWebhookUrl: 'https://discord.com/api/webhooks/123/abc',
+    },
+    { mcpClient: makeFakeMcp(), geminiClient: makeFakeGemini(), fetchImpl: captureFetch, now: FIXED_NOW }
+  );
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].body.content, /書き込み成功/);
+  assert.ok(!sent[0].body.content.includes('MOWNER'));
 });

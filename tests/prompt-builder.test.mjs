@@ -246,7 +246,7 @@ test('two-layer persona customization overrides Layer 2 while keeping Layer 1 in
 
     const summary = summarizePersonaConfig(persona);
     assert.equal(summary.agentVersion, AGENT_VERSION);
-    assert.equal(AGENT_VERSION, '2.1.1');
+    assert.equal(AGENT_VERSION, '2.1.2');
     assert.equal(summary.modelId, 'monacoinu-2.0');
     assert.equal(summary.masterLabel, '飼い主');
     assert.equal(summary.firstPerson, 'ぼく');

@@ -107,7 +107,8 @@ Environment variables:
   SHOW_DRY_RUN_BODY        (true | false, default: false; local only)
   LOG_POST_URL             (true | false, default: false; keep false on public repos to avoid linking accounts)
   BLOG_RSS_URL             (optional public RSS URL)
-  NOTIFY_WEBHOOK_URL       (optional HTTPS webhook URL)
+  NOTIFY_WEBHOOK_URL       (optional HTTPS webhook URL: Discord / Slack / Google Chat)
+  NOTIFY_EVENTS            (default: posted,draft_created,error; or 'all' / 'none')
 `);
 }
 
@@ -153,6 +154,10 @@ function buildConfigFromEnv(opts) {
     idempotencyPrefix: process.env.IDEMPOTENCY_PREFIX || 'monachaya-agent',
     blogRssUrl: process.env.BLOG_RSS_URL || '',
     notifyWebhookUrl: process.env.NOTIFY_WEBHOOK_URL || '',
+    notifyEvents:
+      process.env.NOTIFY_EVENTS !== undefined
+        ? process.env.NOTIFY_EVENTS
+        : 'posted,draft_created,error',
     slot: opts.slot,
   };
 }
