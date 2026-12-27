@@ -314,6 +314,47 @@ test('geminiClient falls back across models on 429/503, stops immediately on 401
   assert.equal(r429.summary.model, 'gemini-2.5-flash-lite');
 });
 
+test('geminiClient falls back on AbortError/network errors and stops after 3 consecutive network failures', async () => {
+  const triedOk = [];
+  const timeoutThenOk = createGeminiClient({
+    apiKey: 'AIzaTestSecret',
+    fetchImpl: async (url) => {
+      triedOk.push(url);
+      if (url.includes('gemini-3.8-flash')) {
+        const err = new Error('The operation was aborted.');
+        err.name = 'AbortError';
+        throw err;
+      }
+      return {
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: '2番目のモデルで生成に成功しました。' }] } }],
+        }),
+      };
+    },
+  });
+  const okRes = await timeoutThenOk.generateText({ systemInstruction: 'S', userPrompt: 'U' });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.model, 'gemini-3.6-flash');
+  assert.equal(triedOk.length, 2);
+
+  let timeoutCalls = 0;
+  const allTimeout = createGeminiClient({
+    apiKey: 'AIzaTestSecret',
+    fetchImpl: async () => {
+      timeoutCalls++;
+      const err = new Error('The operation was aborted.');
+      err.name = 'AbortError';
+      throw err;
+    },
+  });
+  const failRes = await allTimeout.generateText({ systemInstruction: 'S', userPrompt: 'U' });
+  assert.equal(failRes.ok, false);
+  assert.equal(failRes.errorCode, 'GEMINI_TIMEOUT');
+  assert.equal(failRes.model, 'gemini-3.5-flash-lite');
+  assert.equal(timeoutCalls, 3);
+});
+
 test('buildIdempotencyKey matches Monachaya constraints', () => {
   const k = buildIdempotencyKey({ prefix: 'bad prefix!@#', jstCompact: '20261227', slot: 'pm', threadId: 268010112 });
   assert.match(k, /^[0-9A-Za-z_-]{8,56}$/);

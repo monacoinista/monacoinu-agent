@@ -89,6 +89,7 @@ export function createGeminiClient({
     let lastCode = 'GEMINI_UNAVAILABLE';
     let lastModel = null;
     let lastHint = '';
+    let networkFailures = 0;
     for (const candidate of candidates) {
       const url = `${cleanBase}/models/${encodeURIComponent(candidate)}:generateContent`;
       const ctrl = new AbortController();
@@ -105,14 +106,21 @@ export function createGeminiClient({
           signal: ctrl.signal,
         });
       } catch (err) {
-        lastCode = 'GEMINI_NETWORK';
-        return {
-          ok: false,
-          errorCode: lastCode,
-          errorHint: scrubSecrets(err?.message || err).slice(0, 120),
-          text: null,
-          model: candidate,
-        };
+        const isTimeout = err?.name === 'AbortError';
+        lastCode = isTimeout ? 'GEMINI_TIMEOUT' : 'GEMINI_NETWORK';
+        lastModel = candidate;
+        lastHint = scrubSecrets(err?.message || err).slice(0, 120);
+        networkFailures++;
+        if (networkFailures >= 3) {
+          return {
+            ok: false,
+            errorCode: lastCode,
+            errorHint: lastHint,
+            text: null,
+            model: lastModel,
+          };
+        }
+        continue;
       } finally {
         clearTimeout(timer);
       }
