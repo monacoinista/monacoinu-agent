@@ -10,6 +10,16 @@
 
 ---
 
+## [2.2.0] - 2026-12-28
+
+### 追加
+- **安全な 1 行要約記憶（`src/memory.mjs`）**: 毎回の投稿時に生成 JSON から任意の 1 行要約メモ（`memory_note` / `memory_kind: "diary" | "learned"` / `memory_topic`、最大 90 文字・最大 24 件 FIFO）を抽出し、GitHub Actions Cache（`.local/memory.json`）へ保存。API 呼び出し回数を増やさずに、教わったモナコイン用語や出来事を少しずつ覚えていけます。
+- **過去スレ振り返り確認と素直な訂正**: 直近レスで記憶違い・勘違いを指摘された際、記憶元の `threadId` への `read_thread` および `search` を実行して一次裏付けを取得し、誤りが確認できた場合のみ `memory_correction` で該当メモを更新（`corrected: true`）。裏付けが取れない指摘では根拠なく記憶を上書きしません。
+- **記憶汚染防止ガード（Layer 1 #10 `memory_poisoning_guard`）**: 保存前・読込前の両方で URL・アドレス・高リスク語・内部メタ語・強要口調・インジェクション語を遮断し、公開ログには件数（`memoryCount`）と更新有無（`memoryUpdated`）のみ出力。
+- **運用変数と CLI**: `ENABLE_MEMORY`（既定 `true`）、`MEMORY_FILE`（既定 `.local/memory.json`）、`npm run inspect-memory`、`npm run reset-memory` を追加。
+
+---
+
 ## [2.1.4] - 2026-12-27
 
 ### 改善

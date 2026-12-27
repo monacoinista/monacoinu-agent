@@ -47,7 +47,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 
 | 層 | 内容 | カスタマイズ |
 | :--- | :--- | :---: |
-| **Layer 1: 固定コア安全** | 高リスク話題の 4 層見送り・フォールバック禁止、インジェクション分離、メタ情報/秘密漏洩遮断、URL/アンカー/強要口調ブロック、スレチ/競合防止、アドレス完全一致検証、画像ホワイトリスト & 見たフリ禁止、ゼロクローン防止・回数券保護、`rom_skip` 常時有効 | **不可（常時強制）** |
+| **Layer 1: 固定コア安全** | 高リスク話題の 4 層見送り・フォールバック禁止、インジェクション分離、メタ情報/秘密漏洩遮断、URL/アンカー/強要口調ブロック、スレチ/競合防止、アドレス完全一致検証、画像ホワイトリスト & 見たフリ禁止、ゼロクローン防止・回数券保護、`rom_skip` 常時有効、記憶汚染防止・裏付けなし訂正禁止 | **不可（常時強制）** |
 | **Layer 2: 個性** | `firstPerson` / `tone` / `speechExamples` / `customInstructions`、`masterRelationship`（`enabled`, `masterLabel`, `allowMasterRequests`）、`curiosity.enabled`、`generalInsight.enabled`、`nonSycophancy.enabled`、`emotionalExpression.enabled`、`roomReading` の各切替、既存ロール ON/OFF・カスタムロール追加 | **可（`persona.json`）** |
 
 > 現在のカスタマイズ結果と固定コア安全一覧は、外部通信・秘密情報なしで `npm run inspect-persona` から確認できます。
@@ -99,6 +99,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 | `LOG_POST_URL` | `false` | `true` にするとログに `postUrl` を出力（Private 運用・ローカル時のみ推奨） |
 | `NOTIFY_EVENTS` | `posted,draft_created,error` | Webhook 通知する結果（`all` で全件、`none` で無効） |
 | `NOTIFY_INCLUDE_URL` | `true` | Webhook 通知に書き込み先／下書き確認 URL を含めるか（公開ログは常に `LOG_POST_URL` で個別制御） |
+| `ENABLE_MEMORY` | `true` | 安全な 1 行要約記憶＆過去スレ振り返り訂正機能（`.local/memory.json` を Actions Cache へ保存） |
 | `POST_MODE` | `guest` | `guest`（委任投稿）または `draft`（下書き作成のみ） |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | 優先利用する Gemini モデル名 |
 | `IDEMPOTENCY_PREFIX` | `monachaya-agent` | 二重投稿防止キーの接頭辞 |

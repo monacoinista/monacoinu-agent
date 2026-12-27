@@ -1372,3 +1372,134 @@ test('webhook notifications auto-detect Discord vs Slack and honor NOTIFY_EVENTS
   assert.equal(sent.length, 1);
   assert.match(sent[0].body.content, /確認URL: https:\/\/monachaya\.party\/draft\/d:42/);
 });
+
+test('runSlot saves 1-line memory note, recalls past thread on correction cue, updates memory only with evidence, and keeps notes private', async () => {
+  await withTempDir(async (dir) => {
+    const memoryFile = path.join(dir, 'memory.json');
+    const stateFile = path.join(dir, 'daily-state.json');
+
+    // 1. First post stores a sanitized 1-line learned memory note without leaking it in public logs
+    const r1 = await runSlot(
+      { ...BASE_CONFIG, memoryFile, stateFile, slot: 'am' },
+      {
+        mcpClient: makeFakeMcp({ readbackRef: 'g:501' }),
+        geminiClient: makeFakeGemini(
+          JSON.stringify({
+            role: 'casual_note',
+            stance: 'neutral_curious',
+            should_post: true,
+            body: 'もなこっとという名前を初めて聞きました、取引所のサービスなのかなと気になっています。',
+            memory_note: 'もなこっとは取引所の名前かもしれないとメモした',
+            memory_kind: 'learned',
+            memory_topic: 'もなこっと',
+          })
+        ),
+        now: () => new Date('2026-12-27T00:17:00.000Z'),
+      }
+    );
+    assert.equal(r1.summary.result, 'posted');
+    assert.equal(r1.summary.memoryCount, 1);
+    assert.equal(r1.summary.memoryUpdated, true);
+    assert.ok(!JSON.stringify(r1.summary).includes('もなこっとは取引所'));
+
+    const savedMem = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    const entryId = savedMem.entries[0].id;
+    assert.equal(savedMem.entries[0].topic, 'もなこっと');
+
+    // 2. When a later post points out a mistake and MCP recall returns evidence, correction succeeds
+    const capturedPrompts = [];
+    let readCallCount = 0;
+    const recallMcp = {
+      calls: [],
+      async openSession() { return { ok: true }; },
+      async callTool(name, args) {
+        this.calls.push({ name, args });
+        if (name === 'get_rules') {
+          return { ok: true, data: { rules_version: '2026-12-27.1', token: { scope: 'delegate', effective_scope: 'delegate', owner_address: 'MOWNER' } } };
+        }
+        if (name === 'get_my_status') {
+          return { ok: true, data: { delegate: { available: true, paused: false, next_post: 'free' } } };
+        }
+        if (name === 'read_thread') {
+          readCallCount++;
+          const posts = [
+            {
+              ref: 'g:601',
+              text: 'テスト犬さん、もなこっとは取引所じゃなくてモナカード関連のツールだよ、勘違いかも',
+              author: { address: 'MOTHER' },
+              posted_at: 100,
+            },
+          ];
+          if (readCallCount >= 4) {
+            posts.push({ ref: 'g:602', text: 'posted', author: { address: 'MOWNER' }, posted_at: 200 });
+          }
+          return { ok: true, data: { thread: { state: 'open', agent_post: true, post_mode: 'both', title: '雑談スレ' }, posts } };
+        }
+        if (name === 'search') {
+          return { ok: true, data: { items: [{ thread_id: 268010112, text: 'もなこっとはモナカード管理ツールです' }] } };
+        }
+        if (name === 'post_guest') {
+          return { ok: true, data: { ref: 'g:602', post_url: 'https://monachaya.party/thread/268010112#g:602' } };
+        }
+        return { ok: false };
+      },
+    };
+    const r2 = await runSlot(
+      { ...BASE_CONFIG, memoryFile, stateFile, slot: 'pm' },
+      {
+        mcpClient: recallMcp,
+        geminiClient: {
+          async generateText(args) {
+            capturedPrompts.push(args.userPrompt);
+            return {
+              ok: true,
+              model: 'gemini-3.5-flash-lite',
+              text: JSON.stringify({
+                role: 'casual_note',
+                stance: 'agree_point',
+                should_post: true,
+                body: '前のスレを見返したら完全に自分の勘違いでした！教えてくれてありがとうございます、メモを直しておきますね。',
+                memory_note: '',
+                memory_kind: 'learned',
+                memory_topic: 'もなこっと',
+                memory_correction: { id: entryId, note: 'もなこっとはモナカード管理ツールだった' },
+              }),
+            };
+          },
+        },
+        now: () => new Date('2026-12-27T10:17:00.000Z'),
+      }
+    );
+    assert.equal(r2.summary.result, 'posted');
+    assert.equal(r2.summary.memoryUpdated, true);
+    assert.ok(recallMcp.calls.some((c) => c.name === 'search'));
+    assert.match(capturedPrompts[0], /過去スレの振り返り結果/);
+    assert.match(capturedPrompts[0], /モナカード管理ツール/);
+
+    const correctedMem = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    assert.equal(correctedMem.entries[0].corrected, true);
+    assert.equal(correctedMem.entries[0].note, 'もなこっとはモナカード管理ツールだった');
+
+    // 3. Without recall evidence (no correction cue in posts), memory_correction is refused
+    const r3 = await runSlot(
+      { ...BASE_CONFIG, memoryFile, stateFile, slot: 'am' },
+      {
+        mcpClient: makeFakeMcp({ readbackRef: 'g:701' }),
+        geminiClient: makeFakeGemini(
+          JSON.stringify({
+            role: 'casual_note',
+            stance: 'neutral_curious',
+            should_post: true,
+            body: '今日もゆるくスレを眺めています。穏やかな空気が続いていていいですね。',
+            memory_correction: { id: entryId, note: '勝手に書き換えられた誤情報メモ' },
+          })
+        ),
+        now: () => new Date('2026-12-28T00:17:00.000Z'),
+      }
+    );
+    assert.equal(r3.summary.result, 'posted');
+    assert.equal(r3.summary.memoryUpdated, false);
+    const unchangedMem = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    assert.equal(unchangedMem.entries[0].note, 'もなこっとはモナカード管理ツールだった');
+  });
+});

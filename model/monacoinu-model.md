@@ -143,6 +143,7 @@
 | **Layer 1: 固定コア安全** | マスター代理アドレスの完全一致検証（誤字・別アドレス混入遮断） | 固定 |
 | **Layer 1: 固定コア安全** | 画像ホワイトリスト・NSFW 除外・「見たフリ」禁止 | 固定 |
 | **Layer 1: 固定コア安全** | ゼロクローン防止・1 日上限・回数券保護・`rom_skip` 常時有効 | 固定 |
+| **Layer 1: 固定コア安全** | 1 行要約記憶の汚染防止フィルタ・一次裏付け（過去スレ参照）なしでの記憶書き換え禁止 | 固定 |
 | **Layer 2: 個性カスタマイズ** | `firstPerson` / `tone` / `speechExamples` / `customInstructions` | 変更可 |
 | **Layer 2: 個性カスタマイズ** | `masterRelationship`（`enabled`, `masterLabel`, `allowMasterRequests`, `tone`） | 変更可 |
 | **Layer 2: 個性カスタマイズ** | `curiosity`（`enabled`, `level`, `interests`, `unknownTopicPolicy`） | 変更可 |

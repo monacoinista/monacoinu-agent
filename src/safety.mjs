@@ -194,6 +194,8 @@ const PUBLIC_LOG_ALLOWLIST = Object.freeze([
   'stance',
   'roomPace',
   'mediaCount',
+  'memoryCount',
+  'memoryUpdated',
 ]);
 
 const PUBLIC_STEP_ALLOWLIST = Object.freeze([

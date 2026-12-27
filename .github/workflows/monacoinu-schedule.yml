@@ -70,6 +70,13 @@ jobs:
           key: monacoinu-daily-${{ steps.jst.outputs.date }}-${{ github.run_id }}
           restore-keys: monacoinu-daily-${{ steps.jst.outputs.date }}-
 
+      - name: Restore memory from cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .local/memory.json
+          key: monacoinu-memory-${{ github.run_id }}
+          restore-keys: monacoinu-memory-
+
       - name: Execute Monacoinu Agent
         env:
           MONACHAYA_BEARER_TOKEN: ${{ secrets.MONACHAYA_BEARER_TOKEN }}
@@ -89,6 +96,8 @@ jobs:
           TICKET_REQUIRE_AI: ${{ vars.TICKET_REQUIRE_AI || 'true' }}
           TICKET_ALLOWED_THREAD_IDS: ${{ vars.TICKET_ALLOWED_THREAD_IDS || '' }}
           STATE_FILE: .local/daily-state.json
+          ENABLE_MEMORY: ${{ vars.ENABLE_MEMORY || 'true' }}
+          MEMORY_FILE: .local/memory.json
           PREFERRED_THREAD_ID: ${{ vars.PREFERRED_THREAD_ID || '268010112' }}
           ALLOWED_THREAD_IDS: ${{ vars.ALLOWED_THREAD_IDS || '' }}
           SKIP_ADMIN_THREADS: ${{ vars.SKIP_ADMIN_THREADS || 'true' }}
@@ -162,3 +171,19 @@ jobs:
         with:
           path: .local/daily-state.json
           key: monacoinu-daily-${{ steps.jst.outputs.date }}-${{ github.run_id }}
+
+      - name: Check memory file
+        id: check_memory
+        run: |
+          if [ -f .local/memory.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save memory to cache
+        if: steps.check_memory.outputs.exists == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .local/memory.json
+          key: monacoinu-memory-${{ github.run_id }}

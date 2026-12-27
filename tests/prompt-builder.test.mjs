@@ -246,14 +246,62 @@ test('two-layer persona customization overrides Layer 2 while keeping Layer 1 in
 
     const summary = summarizePersonaConfig(persona);
     assert.equal(summary.agentVersion, AGENT_VERSION);
-    assert.equal(AGENT_VERSION, '2.1.4');
+    assert.equal(AGENT_VERSION, '2.2.0');
     assert.equal(summary.modelId, 'monacoinu-2.0');
     assert.equal(summary.masterLabel, '飼い主');
     assert.equal(summary.firstPerson, 'ぼく');
     assert.deepEqual(summary.customRoles, ['haiku_note']);
     assert.equal(summary.toggles.emotionalExpression, false);
     assert.equal(summary.coreSafetyFeatures.length, CORE_SAFETY_FEATURES.length);
+    assert.ok(summary.coreSafetyFeatures.some((f) => f.id === 'memory_poisoning_guard'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('buildPrompts includes memory notes & recall evidence and parseModelDecision extracts memory fields', () => {
+  const persona = loadPersonaConfig({
+    personaFile: EXAMPLE_PERSONA,
+    personaNameOverride: 'テスト犬',
+  });
+  const { systemInstruction, userPrompt } = buildPrompts({
+    persona,
+    slot: 'pm',
+    thread: { title: '雑談スレ' },
+    posts: [{ text: 'もなこっとはモナカード関連だよ' }],
+    jstDate: '2026-12-28',
+    enableMemory: true,
+    memoryEntries: [
+      { id: 'm_aaaabbbb', kind: 'learned', date: '2026-12-27', threadId: 500, topic: 'もなこっと', note: 'もなこっとは取引所だと思っていた' },
+    ],
+    recallEvidence: {
+      checked: true,
+      evidenceSnippets: ['[スレ500]: もなこっとはモナカード関連ツールです'],
+    },
+  });
+  assert.match(systemInstruction, /ゆるい記憶と振り返り訂正/);
+  assert.match(systemInstruction, /memory_correction/);
+  assert.match(userPrompt, /自分の最近の1行メモ/);
+  assert.match(userPrompt, /m_aaaabbbb/);
+  assert.match(userPrompt, /過去スレの振り返り結果/);
+  assert.match(userPrompt, /モナカード関連ツール/);
+
+  const parsed = parseModelDecision(
+    JSON.stringify({
+      role: 'casual_note',
+      should_post: true,
+      body: '前のスレを見返したら完全に自分の勘違いでした！教えてくれてありがとうございます。',
+      memory_note: '',
+      memory_kind: 'learned',
+      memory_topic: 'もなこっと',
+      memory_correction: { id: 'm_aaaabbbb', note: 'もなこっとはモナカード関連のツールだった' },
+    }),
+    persona
+  );
+  assert.equal(parsed.memoryKind, 'learned');
+  assert.equal(parsed.memoryTopic, 'もなこっと');
+  assert.deepEqual(parsed.memoryCorrection, {
+    id: 'm_aaaabbbb',
+    note: 'もなこっとはモナカード関連のツールだった',
+  });
 });

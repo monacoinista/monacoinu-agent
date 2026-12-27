@@ -20,6 +20,14 @@ import {
   countDailyPosts,
 } from './state.mjs';
 import {
+  loadMemory,
+  saveMemory,
+  addMemoryEntry,
+  applyMemoryCorrection,
+  detectCorrectionSignal,
+  gatherRecallEvidence,
+} from './memory.mjs';
+import {
   assessThreadRisk,
   isAdminOrNoticeThread,
   isSkipDirective,
@@ -375,6 +383,9 @@ export async function runSlot(config = {}, deps = {}) {
   const enableVision = config.enableVision !== false; // Approach B default: true (falls back to Approach A)
   const allowShareMasterAddress = config.allowShareMasterAddress === true; // Safe fork default: false
   const logPostUrl = config.logPostUrl === true; // Safe public-repo default: false (avoid linking GitHub <-> Monacoin address)
+  const enableMemory = config.enableMemory !== false;
+  const memoryFile = enableMemory ? String(config.memoryFile || '').trim() : '';
+  const memory = enableMemory ? loadMemory(memoryFile) : { version: 1, entries: [] };
   const mediaAllowedHosts = Array.isArray(config.mediaAllowedHosts) && config.mediaAllowedHosts.length
     ? config.mediaAllowedHosts
     : String(config.mediaAllowedHosts || '').trim()
@@ -659,6 +670,23 @@ export async function runSlot(config = {}, deps = {}) {
         fetchImpl,
       });
 
+  // 4c. Detect correction cues and recall past thread/search evidence if needed
+  let recallEvidence = null;
+  if (enableMemory && memory.entries.length > 0) {
+    const correctionSignal = detectCorrectionSignal({
+      posts: picked.posts,
+      personaName: persona.personaName,
+      memoryEntries: memory.entries,
+    });
+    if (correctionSignal.triggered) {
+      recallEvidence = await gatherRecallEvidence(mcp, {
+        matchedEntries: correctionSignal.matchedEntries,
+        queryTerms: correctionSignal.queryTerms,
+        currentThreadId: picked.threadId,
+      });
+    }
+  }
+
   // 5. Compute room context ("reading the room") & generate structured JSON decision
   const roomContext = computeRoomContext({
     thread: picked.thread,
@@ -683,12 +711,16 @@ export async function runSlot(config = {}, deps = {}) {
     portalDigest,
     allowShareMasterAddress,
     masterAddress,
+    enableMemory,
+    memoryEntries: memory.entries,
+    recallEvidence,
   });
 
   let finalBody = '';
   let source = 'fallback';
   let chosenRole = '';
   let chosenStance = 'neutral_curious';
+  let chosenDecision = null;
   let usedModel = null;
   let lastReject = '';
   let lastRejectReason = '';
@@ -798,6 +830,7 @@ export async function runSlot(config = {}, deps = {}) {
       finalBody = candidate;
       chosenRole = candidateRole;
       chosenStance = candidateStance;
+      chosenDecision = decision;
       source = 'gemini';
       break;
     }
@@ -888,6 +921,7 @@ export async function runSlot(config = {}, deps = {}) {
         stance: chosenStance,
         roomPace: roomContext.pace,
         mediaCount: media.images.length,
+        memoryCount: memory.entries.length,
         source,
         model: usedModel,
         bodyLen: finalBody.length,
@@ -1031,6 +1065,45 @@ export async function runSlot(config = {}, deps = {}) {
   saveDailyState(config.stateFile || '', nextState);
   const nextCounts = countDailyPosts(nextState);
 
+  // 9b. Persist safe 1-line summarized memory (or verified correction)
+  let nextMemory = memory;
+  let memoryUpdated = false;
+  if (enableMemory && memoryFile && chosenDecision) {
+    if (
+      chosenDecision.memoryCorrection &&
+      recallEvidence?.checked &&
+      Array.isArray(recallEvidence.evidenceSnippets) &&
+      recallEvidence.evidenceSnippets.length > 0
+    ) {
+      const corrRes = applyMemoryCorrection(nextMemory, {
+        entryId: chosenDecision.memoryCorrection.id,
+        correctedNote: chosenDecision.memoryCorrection.note,
+        evidenceVerified: true,
+        nowIso: now.toISOString(),
+      });
+      if (corrRes.updated) {
+        nextMemory = corrRes.memory;
+        memoryUpdated = true;
+      }
+    } else if (chosenDecision.memoryNote) {
+      const addRes = addMemoryEntry(nextMemory, {
+        kind: chosenDecision.memoryKind,
+        date: jst.dashed,
+        threadId: picked.threadId,
+        topic: chosenDecision.memoryTopic || picked.thread?.title || '',
+        note: chosenDecision.memoryNote,
+        nowIso: now.toISOString(),
+      });
+      if (addRes.saved) {
+        nextMemory = addRes.memory;
+        memoryUpdated = true;
+      }
+    }
+    if (memoryUpdated) {
+      saveMemory(memoryFile, nextMemory);
+    }
+  }
+
   return finish({
     result: 'posted',
     threadId: picked.threadId,
@@ -1042,6 +1115,8 @@ export async function runSlot(config = {}, deps = {}) {
     stance: chosenStance,
     roomPace: roomContext.pace,
     mediaCount: media.images.length,
+    memoryCount: nextMemory.entries.length,
+    memoryUpdated,
     source,
     model: usedModel,
     bodyLen: finalBody.length,

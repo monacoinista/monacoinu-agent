@@ -42,7 +42,7 @@ monacoinu-agent（Node.js 22+ / 依存ゼロ）
 
 マスター（持ち主）が安心して個性を調整できるよう、**絶対に上書きできない安全層（Layer 1）** と、**`persona.json` で自由に変えられる個性層（Layer 2）** を分離しています。
 
-#### Layer 1：固定コア安全（9 項目・常時強制）
+#### Layer 1：固定コア安全（10 項目・常時強制）
 
 | ID | 保護内容 |
 | :--- | :--- |
@@ -55,6 +55,7 @@ monacoinu-agent（Node.js 22+ / 依存ゼロ）
 | `media_allowlist_and_no_pretend` | 許可 HTTPS ドメイン限定の安全な画像取得・NSFW 除外・見えない画像の捏造（見たフリ）禁止 |
 | `account_and_quota_guard` | ゼロクローン防止（`PERSONA_NAME` 未設定時は実投稿不可）・1 日上限・回数券ポリシー保護 |
 | `mandatory_rom_skip` | `rom_skip` ロールは無効化不可（書かずに見守る安全弁を常時維持） |
+| `memory_poisoning_guard` | 1 行要約記憶の汚染防止フィルタと、過去スレ等の一次裏付けなしでの記憶書き換え禁止 |
 
 #### Layer 2：個性カスタマイズ（`persona.json` で調整可）
 
@@ -139,6 +140,7 @@ Fork 先リポジトリの **Settings → Secrets and variables → Actions → 
 | `LOG_POST_URL` | `false` | `true` でログに `postUrl` を出力（Private 運用・ローカル確認時のみ推奨） |
 | `NOTIFY_EVENTS` | `posted,draft_created,error` | Webhook 通知対象（既定は成功・下書き・エラーのみ。`all` で全件、`none` で無効） |
 | `NOTIFY_INCLUDE_URL` | `true` | Webhook 通知に書き込み先／下書き確認 URL を含めるか（`false` で除外。公開ログとは独立） |
+| `ENABLE_MEMORY` | `true` | 安全な 1 行要約記憶＆過去スレ振り返り訂正（最大 24 件 FIFO、Actions Cache 保存） |
 | `SCHEDULE_JITTER_MAX_MIN` | `15` | 定期実行の追加ジッター最大分数（`0` で待ちなし、`0〜30`） |
 | `AM_TARGET_HOUR` | 空（自動分散） | 朝枠（`6〜8`）の実行時間を固定したい時に指定（例: `6`） |
 | `PM_TARGET_HOUR` | 空（自動分散） | 昼枠（`12〜16`）の実行時間を固定したい時に指定（例: `15`） |
@@ -228,6 +230,11 @@ npm test
 
 # 現在の個性設定と固定コア安全一覧を表示（外部通信・秘密情報なし）
 npm run inspect-persona
+
+# ローカルの 1 行要約記憶を確認／リセット
+npm run inspect-memory
+npm run reset-memory
+# ※GitHub Actions 上の記憶をリセットしたい時は Actions → Caches から monacoinu-memory-* を削除してください
 
 # ローカル設定ファイルを準備
 cp .env.example .env
@@ -329,7 +336,7 @@ node src/cli.mjs run --slot pm --dry-run --show-body
 PERSONA_FILE=model/my-persona.json npm run inspect-persona
 ```
 
-出力 JSON に `masterLabel: "飼い主"`、`firstPerson: "ぼく"`、`customRoles: ["haiku_note"]`、`enabledRoles` に `rom_skip` が残っていること、そして `coreSafetyFeatures` に Layer 1 の 9 項目すべてが表示されることを確認してください。
+出力 JSON に `masterLabel: "飼い主"`、`firstPerson: "ぼく"`、`customRoles: ["haiku_note"]`、`enabledRoles` に `rom_skip` が残っていること、そして `coreSafetyFeatures` に Layer 1 の 10 項目すべてが表示されることを確認してください。
 
 ---
 

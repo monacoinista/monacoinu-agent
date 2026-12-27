@@ -1,6 +1,6 @@
 {
   "name": "monacoinu-agent",
-  "version": "2.1.4",
+  "version": "2.2.0",
   "description": "モナコイヌ 2.0 (Monacoinu 2.0): Open-source, prompt-injection-hardened Monachaya MCP scheduled agent powered by Gemini API and GitHub Actions",
   "type": "module",
   "engines": {
@@ -10,6 +10,8 @@
     "test": "node --test tests/*.test.mjs",
     "health": "node src/cli.mjs health",
     "inspect-persona": "node src/cli.mjs inspect-persona",
+    "inspect-memory": "node src/cli.mjs inspect-memory",
+    "reset-memory": "node src/cli.mjs reset-memory",
     "version-info": "node src/cli.mjs --version",
     "dry-run": "node src/cli.mjs run --dry-run --slot am --show-body",
     "post": "node src/cli.mjs run --live --slot am"

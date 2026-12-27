@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runHealth, runSlot } from './agent.mjs';
 import { loadPersonaConfig, summarizePersonaConfig } from './prompt-builder.mjs';
+import { loadMemory, saveMemory } from './memory.mjs';
 import { AGENT_VERSION, MODEL_DISPLAY_NAME } from './version.mjs';
 
 function loadDotEnvIfPresent(envPath = path.resolve('.env')) {
@@ -43,7 +44,14 @@ function parseArgs(argv) {
       opts.command = 'version';
       return opts;
     }
-    if (!opts.command && (a === 'health' || a === 'run' || a === 'inspect-persona')) {
+    if (
+      !opts.command &&
+      (a === 'health' ||
+        a === 'run' ||
+        a === 'inspect-persona' ||
+        a === 'inspect-memory' ||
+        a === 'reset-memory')
+    ) {
       opts.command = a;
       continue;
     }
@@ -71,6 +79,8 @@ function printHelp() {
 Usage:
   node src/cli.mjs health
   node src/cli.mjs inspect-persona
+  node src/cli.mjs inspect-memory
+  node src/cli.mjs reset-memory
   node src/cli.mjs run [--slot am|pm] [--dry-run | --live] [--mode guest|draft] [--show-body]
   node src/cli.mjs --version
   node src/cli.mjs --help
@@ -102,6 +112,8 @@ Environment variables:
   TICKET_REQUIRE_AI          (true | false, default: true; never spend on fallback)
   TICKET_ALLOWED_THREAD_IDS  (optional comma-separated thread IDs for tickets)
   STATE_FILE                 (default: .local/daily-state.json)
+  ENABLE_MEMORY              (true | false, default: true; safe 1-line summarized memory & recall)
+  MEMORY_FILE                (default: .local/memory.json)
   DRY_RUN                    (true | false, default: true)
   IDEMPOTENCY_PREFIX       (default: monachaya-agent)
   SHOW_DRY_RUN_BODY        (true | false, default: false; local only)
@@ -149,6 +161,8 @@ function buildConfigFromEnv(opts) {
     ticketRequireAi: process.env.TICKET_REQUIRE_AI !== 'false',
     ticketAllowedThreadIds: process.env.TICKET_ALLOWED_THREAD_IDS || '',
     stateFile: process.env.STATE_FILE || '.local/daily-state.json',
+    enableMemory: process.env.ENABLE_MEMORY !== 'false',
+    memoryFile: process.env.MEMORY_FILE || '.local/memory.json',
     dryRun,
     showDryRunBody: opts.showBody || process.env.SHOW_DRY_RUN_BODY === 'true',
     logPostUrl: process.env.LOG_POST_URL === 'true',
@@ -177,6 +191,27 @@ async function main() {
   }
 
   const config = buildConfigFromEnv(opts);
+  if (opts.command === 'inspect-memory') {
+    const mem = loadMemory(config.memoryFile || '.local/memory.json');
+    console.log(
+      JSON.stringify(
+        {
+          agentVersion: AGENT_VERSION,
+          enabled: config.enableMemory,
+          count: mem.entries.length,
+          entries: mem.entries,
+        },
+        null,
+        2
+      )
+    );
+    return;
+  }
+  if (opts.command === 'reset-memory') {
+    saveMemory(config.memoryFile || '.local/memory.json', { version: 1, entries: [] });
+    console.log(JSON.stringify({ ok: true, count: 0 }));
+    return;
+  }
   if (opts.command === 'inspect-persona') {
     const persona = loadPersonaConfig({
       personaFile: config.personaFile || 'model/persona.example.json',
