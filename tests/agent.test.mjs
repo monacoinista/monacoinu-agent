@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { runSlot, buildIdempotencyKey } from '../src/agent.mjs';
 import { createGeminiClient } from '../src/gemini-client.mjs';
+import { AGENT_VERSION } from '../src/version.mjs';
 
 function withTempDir(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'monacoinu-agent-test-'));
@@ -124,7 +125,7 @@ test('free-slot live post_guest runs pre-post read_thread, valid idempotency_key
   const { summary } = await runSlot(BASE_CONFIG, { mcpClient: mcp, geminiClient: gemini, now: FIXED_NOW });
 
   assert.equal(summary.result, 'posted');
-  assert.equal(summary.version, '2.0.0');
+  assert.equal(summary.version, AGENT_VERSION);
   assert.equal(summary.delegateMode, 'free');
   assert.equal(summary.visibleOnReadback, true);
   assert.equal(summary.model, 'gemini-3.8-flash');
@@ -252,6 +253,60 @@ test('geminiClient uses x-goog-api-key header, separates systemInstruction, and 
   assert.equal(seen[0].headers['x-goog-api-key'], 'AIzaTestSecret');
   assert.equal(seen[0].body.systemInstruction.parts[0].text, 'SYS_RULE');
   assert.equal(seen[0].body.contents[0].parts[0].text, 'USER_DATA');
+});
+
+test('geminiClient falls back across models on 429/503, stops immediately on 401, and surfaces last attempted model on failure', async () => {
+  const tried = [];
+  const clientOk = createGeminiClient({
+    apiKey: 'AIzaTestSecret',
+    fetchImpl: async (url) => {
+      tried.push(url);
+      if (url.includes('gemini-3.8-flash')) {
+        return { status: 429, text: async () => 'RESOURCE_EXHAUSTED' };
+      }
+      if (url.includes('gemini-3.6-flash')) {
+        return { status: 503, text: async () => 'UNAVAILABLE' };
+      }
+      return {
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: '別枠のFlash-Liteモデルで生成に成功しました。' }] } }],
+        }),
+      };
+    },
+  });
+  const okRes = await clientOk.generateText({ systemInstruction: 'S', userPrompt: 'U' });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.model, 'gemini-3.5-flash-lite');
+  assert.equal(tried.length, 3);
+
+  // 401 auth error must not retry remaining models
+  let authCalls = 0;
+  const clientAuth = createGeminiClient({
+    apiKey: 'AIzaTestSecret',
+    fetchImpl: async () => {
+      authCalls++;
+      return { status: 401, text: async () => 'API key invalid' };
+    },
+  });
+  const authRes = await clientAuth.generateText({ systemInstruction: 'S', userPrompt: 'U' });
+  assert.equal(authRes.ok, false);
+  assert.equal(authRes.errorCode, 'GEMINI_HTTP_401');
+  assert.equal(authCalls, 1);
+
+  // All 429s -> runSlot records GEMINI_HTTP_429 and non-null last attempted model
+  const all429Client = createGeminiClient({
+    apiKey: 'AIzaTestSecret',
+    fetchImpl: async () => ({ status: 429, text: async () => 'Quota exceeded' }),
+  });
+  const r429 = await runSlot(BASE_CONFIG, {
+    mcpClient: makeFakeMcp(),
+    geminiClient: all429Client,
+    now: FIXED_NOW,
+  });
+  assert.equal(r429.summary.result, 'skipped');
+  assert.equal(r429.summary.reason, 'GEMINI_HTTP_429');
+  assert.equal(r429.summary.model, 'gemini-2.5-flash-lite');
 });
 
 test('buildIdempotencyKey matches Monachaya constraints', () => {

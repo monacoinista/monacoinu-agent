@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 
 import { parseMcpBody, classifyHttpError, createMcpClient } from '../src/mcp-client.mjs';
+import { AGENT_VERSION } from '../src/version.mjs';
 
 function startServer(handler) {
   return new Promise((resolve) => {
@@ -138,7 +139,7 @@ test('createMcpClient completes initialize, propagates Mcp-Session-Id, parses SS
     const client = createMcpClient({ endpoint: server.url, token: 'test-pat-xyz' });
     const health = await client.healthCheck();
     assert.equal(health.allOk, true);
-    assert.equal(seenClientVersion, '2.0.0');
+    assert.equal(seenClientVersion, AGENT_VERSION);
     assert.ok(seenSessions.every((s) => s === 'sess-abc-123'));
     assert.equal(health.steps[1].scope, 'delegate');
     assert.equal(health.steps[2].delegateNextPost, 'free');

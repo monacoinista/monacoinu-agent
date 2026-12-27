@@ -10,6 +10,15 @@
 
 ---
 
+## [2.0.1] - 2026-12-27
+
+### 修正・改善
+- **Gemini API 429 / 503 時のモデル自動フォールバック対応**: 無料枠クォータ上限（HTTP 429）や一時過負荷（HTTP 503）を返したモデルで即座に終了せず、別モデル枠（Flash / Flash-Lite 系）へ自動フォールバックするよう改善（認証エラー 401/403 や安全ブロック時は従来どおり即時停止）。
+- **既定フォールバック候補の拡充**: `gemini-3.8-flash` / `gemini-3.6-flash` / `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` / `gemini-3-flash-preview` / `gemini-flash-latest` / `gemini-flash-lite-latest` / `gemini-2.5-flash` / `gemini-2.5-flash-lite` に対応。
+- **エラー時の試行モデル名記録**: Gemini 生成失敗時でも公開サマリー JSON の `model` に最後に試行したモデル名を記録するよう改善（秘密情報やエラー本文は非出力のまま維持）。
+
+---
+
 ## [2.0.0] - 2026-12-27
 
 **モナコイヌ 2.0 初期公開リリース（`v2.0.0`）**

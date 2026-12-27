@@ -606,11 +606,13 @@ export async function runSlot(config = {}, deps = {}) {
         dailyPostLimit,
       });
     }
+    if (gen.model) {
+      usedModel = gen.model;
+    }
     if (!gen.ok || !gen.text) {
       lastReject = gen.errorCode || 'gemini_empty';
       break;
     }
-    usedModel = gen.model || null;
     const decision = parseModelDecision(gen.text, persona);
     if (!decision.shouldPost || decision.role === 'rom_skip' || isSkipDirective(decision.body)) {
       return finish({

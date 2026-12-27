@@ -4,7 +4,12 @@ export const DEFAULT_GEMINI_MODELS = Object.freeze([
   'gemini-3.8-flash',
   'gemini-3.6-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview',
   'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
 ]);
 
 const SAFETY_FINISH_REASONS = new Set([
@@ -82,6 +87,8 @@ export function createGeminiClient({
     });
 
     let lastCode = 'GEMINI_UNAVAILABLE';
+    let lastModel = null;
+    let lastHint = '';
     for (const candidate of candidates) {
       const url = `${cleanBase}/models/${encodeURIComponent(candidate)}:generateContent`;
       const ctrl = new AbortController();
@@ -143,10 +150,18 @@ export function createGeminiClient({
       const errText = await res.text();
       if (res.status === 404) {
         lastCode = 'GEMINI_MODEL_404';
+        lastModel = candidate;
         continue;
       }
       if (res.status === 400 && /model|not found|not supported|deprecated|invalid/i.test(errText)) {
         lastCode = 'GEMINI_MODEL_400';
+        lastModel = candidate;
+        continue;
+      }
+      if (res.status === 429 || res.status === 503) {
+        lastCode = `GEMINI_HTTP_${res.status}`;
+        lastModel = candidate;
+        lastHint = scrubSecrets(errText).slice(0, 120);
         continue;
       }
 
@@ -159,7 +174,7 @@ export function createGeminiClient({
       };
     }
 
-    return { ok: false, errorCode: lastCode, text: null, model: null };
+    return { ok: false, errorCode: lastCode, errorHint: lastHint, text: null, model: lastModel };
   }
 
   return { generateText, candidates };

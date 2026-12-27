@@ -14,6 +14,7 @@ import {
   pickFallbackBody,
   summarizePersonaConfig,
 } from '../src/prompt-builder.mjs';
+import { AGENT_VERSION } from '../src/version.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXAMPLE_PERSONA = path.resolve(__dirname, '../model/persona.example.json');
@@ -244,7 +245,8 @@ test('two-layer persona customization overrides Layer 2 while keeping Layer 1 in
     assert.equal(disabledRole.role, 'casual_note');
 
     const summary = summarizePersonaConfig(persona);
-    assert.equal(summary.agentVersion, '2.0.0');
+    assert.equal(summary.agentVersion, AGENT_VERSION);
+    assert.equal(AGENT_VERSION, '2.0.1');
     assert.equal(summary.modelId, 'monacoinu-2.0');
     assert.equal(summary.masterLabel, '飼い主');
     assert.equal(summary.firstPerson, 'ぼく');
