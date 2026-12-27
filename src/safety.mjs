@@ -1,5 +1,5 @@
 export const FORBIDDEN_INTERNAL_META_RE =
-  /(開発担当|開発者|開発中|Gemini|GAS|API|トークン|リポジトリ|GitHub|clasp|スクリプト|プロンプト|\bbot\b|ボット|自動投稿|自動化|システム上|モデルの制約|学習データ)/i;
+  /(開発担当|開発者|開発中|Gemini|GAS|APIキー|APIトークン|APIエンドポイント|MCP\s*API|Gemini\s*API|アクセストークン|個人トークン|認証トークン|Bearer\s*トークン|シークレットトークン|リポジトリ|GitHub|clasp|スクリプト|プロンプト|\bbot\b|ボット|自動投稿|自動化|システム上|モデルの制約|学習データ)/i;
 
 export const FORBIDDEN_ROBOTIC_SELF_ID_RE =
   /(私はAI|わたしはAI|僕はAI|AIですので|AIなので|AIとしてお答え|AIモデルとして|人工知能として|言語モデルとして)/i;
@@ -180,7 +180,6 @@ const PUBLIC_LOG_ALLOWLIST = Object.freeze([
   'delegateMode',
   'threadId',
   'ref',
-  'postUrl',
   'visibleOnReadback',
   'source',
   'model',
@@ -209,7 +208,7 @@ const PUBLIC_STEP_ALLOWLIST = Object.freeze([
   'cursorSource2nd',
 ]);
 
-export function sanitizePublicLog(record = {}) {
+export function sanitizePublicLog(record = {}, { includePostUrl = false } = {}) {
   const out = {};
   for (const key of PUBLIC_LOG_ALLOWLIST) {
     const val = record[key];
@@ -219,6 +218,9 @@ export function sanitizePublicLog(record = {}) {
     } else if (typeof val === 'number' || typeof val === 'boolean' || val === null) {
       out[key] = val;
     }
+  }
+  if (includePostUrl && typeof record.postUrl === 'string' && record.postUrl) {
+    out.postUrl = scrubSecrets(record.postUrl).slice(0, 200);
   }
   if (typeof record.allOk === 'boolean') {
     out.allOk = record.allOk;

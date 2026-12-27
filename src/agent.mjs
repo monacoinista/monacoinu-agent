@@ -283,6 +283,7 @@ export async function runSlot(config = {}, deps = {}) {
   const allowFallback = config.allowFallback === true; // Safe default: false (avoid off-topic generic greetings)
   const enableVision = config.enableVision !== false; // Approach B default: true (falls back to Approach A)
   const allowShareMasterAddress = config.allowShareMasterAddress === true; // Safe fork default: false
+  const logPostUrl = config.logPostUrl === true; // Safe public-repo default: false (avoid linking GitHub <-> Monacoin address)
   const mediaAllowedHosts = Array.isArray(config.mediaAllowedHosts) && config.mediaAllowedHosts.length
     ? config.mediaAllowedHosts
     : String(config.mediaAllowedHosts || '').trim()
@@ -305,7 +306,7 @@ export async function runSlot(config = {}, deps = {}) {
   };
 
   const finish = async (fields, previewBody) => {
-    const summary = sanitizePublicLog({ ...baseLog, ...fields });
+    const summary = sanitizePublicLog({ ...baseLog, ...fields }, { includePostUrl: logPostUrl });
     if (config.notifyWebhookUrl) {
       await notifyWebhook(config.notifyWebhookUrl, summary, fetchImpl);
     }

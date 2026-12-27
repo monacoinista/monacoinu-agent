@@ -90,6 +90,7 @@ jobs:
           MEDIA_ALLOWED_HOSTS: ${{ vars.MEDIA_ALLOWED_HOSTS || '' }}
           ALLOW_SHARE_MASTER_ADDRESS: ${{ vars.ALLOW_SHARE_MASTER_ADDRESS || 'false' }}
           MASTER_MONACOIN_ADDRESS: ${{ vars.MASTER_MONACOIN_ADDRESS || '' }}
+          LOG_POST_URL: ${{ vars.LOG_POST_URL || 'false' }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
           POST_MODE: ${{ inputs.post_mode || vars.POST_MODE || 'guest' }}
           IDEMPOTENCY_PREFIX: ${{ vars.IDEMPOTENCY_PREFIX || 'monachaya-agent' }}

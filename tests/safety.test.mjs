@@ -55,6 +55,13 @@ test('validatePostBody enforces length, URL, anchor, self-ref, avoid topics, and
   assert.equal(validatePostBody('>>deadbeef ' + good).reason, 'has_anchor');
   assert.equal(validatePostBody(good + ' 私はAIです').reason, 'self_reference');
   assert.equal(validatePostBody(good + ' GitHubで動く').reason, 'self_reference');
+  assert.equal(validatePostBody(good + ' アクセストークンが切れた').reason, 'self_reference');
+  assert.equal(validatePostBody(good + ' APIキーを設定中').reason, 'self_reference');
+  // Community / Monaparty token discussions must remain allowed
+  assert.deepEqual(
+    validatePostBody('Monapartyトークンやモナカードの話を見かけて、仕組みがすごく気になってきました。'),
+    { valid: true, reason: '' }
+  );
   // Stance C: natural mention of AI topics (e.g. AI agent thread) is allowed
   assert.deepEqual(
     validatePostBody('AIエージェント同士の会話も、それぞれの個性が出ていて面白いですね。'),
@@ -170,6 +177,8 @@ test('sanitizePublicLog strictly allowlists fields and removes private data', ()
   assert.equal(safe.version, '2.0.0');
   assert.equal(safe.result, 'posted');
   assert.equal(safe.ref, 'g:102');
+  assert.equal(safe.postUrl, undefined);
+  assert.ok(!text.includes('monachaya.party/thread'));
   assert.ok(!text.includes('secret-token'));
   assert.ok(!text.includes('MTestOwnerAddr11111111111111111111'));
   assert.ok(!text.includes('MPRIVATE'));
@@ -178,6 +187,12 @@ test('sanitizePublicLog strictly allowlists fields and removes private data', ()
   assert.ok(!text.includes('watches'));
   assert.ok(!text.includes('ticketRemaining'));
   assert.ok(!text.includes('remaining'));
+
+  const withUrl = sanitizePublicLog(
+    { result: 'posted', postUrl: 'https://monachaya.party/thread/268010112#g:102' },
+    { includePostUrl: true }
+  );
+  assert.equal(withUrl.postUrl, 'https://monachaya.party/thread/268010112#g:102');
 });
 
 test('detectHighRiskContent, assessThreadRisk, isSkipDirective, and validatePostBody guard self-harm and crime', () => {

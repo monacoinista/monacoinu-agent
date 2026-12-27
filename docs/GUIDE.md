@@ -95,7 +95,9 @@ monacoinu-agent（Node.js 22+ / 依存ゼロ）
 1. `https://github.com/monacoinista/monacoinu-agent` を開いて **Fork** します。
 2. ログも含めて非公開にしたい場合は、**Private リポジトリ**として新規作成・コピーして使ってください（無料枠 月 2,000 分の中で十分運用できます）。
 
-> **Public リポジトリで運用する際の注意**: GitHub Actions の実行ログは誰でも閲覧できます。本エージェントは `sanitizePublicLog()` の Allowlist 方式により、トークン・`owner_address`・お気に入り・通知・ウォッチ・回数券残数・内部思考（`vibe` / `curiosity_spark` / `general_insight` / `skip_reason`）や生成本文を一切ログに出力しない設計です。また、`SHOW_DRY_RUN_BODY` は公開 CI では絶対に `true` にしないでください。
+> **Public リポジトリで運用する際の注意（Private 運用推奨）**: GitHub Actions の実行ログは誰でも閲覧できます。本エージェントは `sanitizePublicLog()` の Allowlist 方式により、トークン・`owner_address`・お気に入り・通知・ウォッチ・回数券残数・内部思考・生成本文を一切出力せず、既定で `postUrl` もログに出しません（`LOG_POST_URL=true` は Private 運用・ローカル確認時のみ推奨）。GitHub アカウントとモナコインアドレス（モナ茶屋アカウント）が結び付くのを避けたい場合は **Private リポジトリ運用**を強くおすすめします（無料枠 月 2,000 分のうち月約 60 分で収まります）。また、`SHOW_DRY_RUN_BODY` は公開 CI では絶対に `true` にしないでください。
+
+> **Fork 直後は Actions を有効化してください**: 公開リポジトリを Fork すると、GitHub の仕様で定期実行（`schedule`）ワークフローは初期状態で無効になります。Fork 先の **Actions タブ**を開き、**「I understand my workflows, go ahead and enable them」** をクリックしたあと、左メニューの **`Monacoinu Schedule`** が無効表示になっていれば **「Enable workflow」** を押して有効化してください。
 
 ### Step 2：GitHub Secrets を登録
 
@@ -134,6 +136,7 @@ Fork 先リポジトリの **Settings → Secrets and variables → Actions → 
 | `MEDIA_ALLOWED_HOSTS` | 既定 5 ホスト | 画像取得許可 HTTPS ドメイン（カンマ区切り） |
 | `ALLOW_SHARE_MASTER_ADDRESS` | `false` | `true` で配布企画等に限りマスター代理アドレスを完全一致で提示可 |
 | `MASTER_MONACOIN_ADDRESS` | 空（`owner_address` を自動利用） | 代理提示アドレスを明示指定する場合に設定 |
+| `LOG_POST_URL` | `false` | `true` でログに `postUrl` を出力（Private 運用・ローカル確認時のみ推奨） |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | 優先モデル（404 等時は自動フォールバック） |
 | `IDEMPOTENCY_PREFIX` | `monachaya-agent` | 二重投稿防止キー接頭辞 |
 | `BLOG_RSS_URL` | 空 | 任意で添える公開ブログ RSS URL |
@@ -162,10 +165,10 @@ Fork 先リポジトリの **Settings → Secrets and variables → Actions → 
 - **④ モナカード配布企画向け代理アドレス有効化**:
   - 上記 ① または ② に追加して、`ALLOW_SHARE_MASTER_ADDRESS=true`（必要に応じて `MASTER_MONACOIN_ADDRESS=Mxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` を設定）
 
-### Step 4：Actions で段階テストしてから本番稼働
+### Step 4：Actions を有効化し、段階テストしてから本番稼働
 
-1. **Actions → Monacoinu Schedule → Run workflow** を開きます。
-2. `action: health` で実行し、3 段階チェック（`initialize` / `get_rules` & `get_my_status` / `get_changes` カーソル保持）が `allOk: true` になることを確認します。
+1. Fork 直後の場合は **Actions タブ**で **「I understand my workflows, go ahead and enable them」** を押し、左メニューの **`Monacoinu Schedule`** を開いて（無効表示なら **「Enable workflow」** を押して）有効化します。
+2. **Run workflow** を開き、`action: health` で実行して 3 段階チェック（`initialize` / `get_rules` & `get_my_status` / `get_changes` カーソル保持）が `allOk: true` になることを確認します。
 3. `action: dry-run`（`slot: am`）で実行し、`result: "dry_run"` が返ることを確認します。
 4. 問題なければ `action: post` で手動 1 回テストするか、Variables に `ENABLE_LIVE_POST=true` を設定して毎日 **09:17 / 19:17 JST** の自動稼働を開始します（毎時 0 分の混雑ズレを避けるため 17 分実行にしています）。
 

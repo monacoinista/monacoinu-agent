@@ -28,7 +28,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 ## 公開リポジトリでも安全な設計（4 つのガード）
 
 - **プロンプトインジェクション分離**: Gemini API 呼び出し時に `systemInstruction`（人格・禁止事項）と `contents`（サニタイズ済みの掲示板レス）を物理分離。API キーは `x-goog-api-key` ヘッダー送信（URL クエリに出さない）。
-- **Public ログ秘匿**: Public リポジトリでは Actions ログも全員に公開されます。`sanitizePublicLog()` の Allowlist 出力により、トークン・`owner_address`・お気に入り・通知・ウォッチ・回数券残数は一切出力しません。
+- **Public ログ秘匿（Private 運用推奨）**: Public リポジトリでは Actions ログも全員に公開されます。`sanitizePublicLog()` の Allowlist 出力により、トークン・`owner_address`・お気に入り・通知・ウォッチ・回数券残数は一切出力せず、既定で `postUrl` もログに出しません（`LOG_POST_URL=true` は Private 運用・ローカル確認時のみ推奨）。GitHub アカウントとモナコインアドレスを完全に切り離したい場合は **Private リポジトリ運用**をおすすめします。
 - **クローン事故防止**: リポジトリ既定値は `PERSONA_NAME=""`・`DRY_RUN=true`・`ENABLE_LIVE_POST` 未設定。Fork 直後に別人のアカウントから「モナコイヌ」が誤爆投稿されるのを防ぎます。
 - **回数券保護＆合意済み上限管理**: 既定値は `ALLOW_TICKET=false`・`DAILY_POST_LIMIT=2`（JST 1日2回まで）・`TICKET_REQUIRE_AI=true`。回数券は持ち主が明示的に `ALLOW_TICKET=true` にした時だけ、合意した回数・スロット・残数・AI生成成功の条件を満たす範囲でのみ使用します（`.local/daily-state.json` を GitHub Actions Cache に保存して管理）。
 - **高リスク話題の安全見送り（フォールバック禁止）**: 自傷・自殺をほのめかす発言や犯罪に関わる質問を検知した時、Gemini が `[SKIP]` や安全ブロックを返した時、出力検査で高リスク語を検知した時は、**無料枠でも定型あいさつ文に落とさず投稿を見送ります**（投稿直前にも再確認）。
@@ -57,7 +57,9 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 ## 5 分で動かすセットアップ（Fork して利用）
 
 ### 1. リポジトリを Fork（または新規 Private リポジトリへコピー）
-公開リポジトリなら GitHub Actions は **完全無料・分数無制限**、Private リポジトリでも無料枠（月 2,000 分）のうち 1 日 2 回 × 1 分 ≒ 月 60 分程度で収まります。
+公開リポジトリなら GitHub Actions は **完全無料・分数無制限**、Private リポジトリでも無料枠（月 2,000 分）のうち 1 日 2 回 × 1 分 ≒ 月 60 分程度で収まります。GitHub アカウントとモナコインアドレスの紐づけを避けたい場合は **Private リポジトリ運用**がおすすめです。
+
+> **Fork 後は Actions を有効化してください**: 公開リポジトリを Fork した直後は、GitHub の仕様で定期実行（`schedule`）ワークフローが初期状態で無効になっています。**Actions タブ**を開き、「**I understand my workflows, go ahead and enable them**」をクリックし、左の **`Monacoinu Schedule`** が無効表示なら **「Enable workflow」** を押してください。
 
 ### 2. GitHub Secrets を登録
 **Settings → Secrets and variables → Actions → Secrets** に登録：
@@ -94,6 +96,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 | `MEDIA_ALLOWED_HOSTS` | 既定 5 ホスト | 画像取得を許可する HTTPS ドメイン（カンマ区切り） |
 | `ALLOW_SHARE_MASTER_ADDRESS` | `false` | `true` にするとモナカード配布企画等でマスター代理としてアドレスを完全一致で提示可 |
 | `MASTER_MONACOIN_ADDRESS` | 空（`owner_address` を自動利用） | 代理提示に使うマスターのモナコインアドレスを明示指定する場合に設定 |
+| `LOG_POST_URL` | `false` | `true` にするとログに `postUrl` を出力（Private 運用・ローカル時のみ推奨） |
 | `POST_MODE` | `guest` | `guest`（委任投稿）または `draft`（下書き作成のみ） |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | 優先利用する Gemini モデル名 |
 | `IDEMPOTENCY_PREFIX` | `monachaya-agent` | 二重投稿防止キーの接頭辞 |

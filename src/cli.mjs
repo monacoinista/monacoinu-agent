@@ -104,6 +104,8 @@ Environment variables:
   STATE_FILE                 (default: .local/daily-state.json)
   DRY_RUN                    (true | false, default: true)
   IDEMPOTENCY_PREFIX       (default: monachaya-agent)
+  SHOW_DRY_RUN_BODY        (true | false, default: false; local only)
+  LOG_POST_URL             (true | false, default: false; keep false on public repos to avoid linking accounts)
   BLOG_RSS_URL             (optional public RSS URL)
   NOTIFY_WEBHOOK_URL       (optional HTTPS webhook URL)
 `);
@@ -147,6 +149,7 @@ function buildConfigFromEnv(opts) {
     stateFile: process.env.STATE_FILE || '.local/daily-state.json',
     dryRun,
     showDryRunBody: opts.showBody || process.env.SHOW_DRY_RUN_BODY === 'true',
+    logPostUrl: process.env.LOG_POST_URL === 'true',
     idempotencyPrefix: process.env.IDEMPOTENCY_PREFIX || 'monachaya-agent',
     blogRssUrl: process.env.BLOG_RSS_URL || '',
     notifyWebhookUrl: process.env.NOTIFY_WEBHOOK_URL || '',
