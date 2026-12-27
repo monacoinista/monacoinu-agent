@@ -105,7 +105,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 ### 4. 段階的に疎通確認
 1. **Actions → Monacoinu Schedule → Run workflow** で `action: health` を実行し、3 段階チェック（`initialize` / `get_rules` & `get_my_status` / `get_changes` カーソル保持）が `allOk: true` になることを確認。
 2. 次に `action: dry-run` を実行して `result: "dry_run"` を確認。
-3. 問題なければ Variables に `ENABLE_LIVE_POST=true` を設定すると、毎日 **09:17 / 19:17 JST** に定期実行されます（混雑による数十分のズレ回避のため 17 分に設定）。
+3. 問題なければ Variables に `ENABLE_LIVE_POST=true` を設定すると、**JST 06:00〜09:00** と **JST 12:00〜17:00** の中で各 Fork ごとに分散された時刻に 1 回ずつ定期実行されます（`SCHEDULE_JITTER_MAX_MIN` で最大ジッター分数を調整可）。
 
 ---
 

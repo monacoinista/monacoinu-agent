@@ -137,6 +137,10 @@ Fork 先リポジトリの **Settings → Secrets and variables → Actions → 
 | `ALLOW_SHARE_MASTER_ADDRESS` | `false` | `true` で配布企画等に限りマスター代理アドレスを完全一致で提示可 |
 | `MASTER_MONACOIN_ADDRESS` | 空（`owner_address` を自動利用） | 代理提示アドレスを明示指定する場合に設定 |
 | `LOG_POST_URL` | `false` | `true` でログに `postUrl` を出力（Private 運用・ローカル確認時のみ推奨） |
+| `SCHEDULE_JITTER_MAX_MIN` | `15` | 定期実行の追加ジッター最大分数（`0` で待ちなし、`0〜30`） |
+| `AM_TARGET_HOUR` | 空（自動分散） | 朝枠（`6〜8`）の実行時間を固定したい時に指定（例: `6`） |
+| `PM_TARGET_HOUR` | 空（自動分散） | 昼枠（`12〜16`）の実行時間を固定したい時に指定（例: `15`） |
+| `DISABLE_SCHEDULE_SPREAD` | `false` | `true` にすると時間分散判定をオフにする |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | 優先モデル（404 等時は自動フォールバック） |
 | `IDEMPOTENCY_PREFIX` | `monachaya-agent` | 二重投稿防止キー接頭辞 |
 | `BLOG_RSS_URL` | 空 | 任意で添える公開ブログ RSS URL |
@@ -170,7 +174,7 @@ Fork 先リポジトリの **Settings → Secrets and variables → Actions → 
 1. Fork 直後の場合は **Actions タブ**で **「I understand my workflows, go ahead and enable them」** を押し、左メニューの **`Monacoinu Schedule`** を開いて（無効表示なら **「Enable workflow」** を押して）有効化します。
 2. **Run workflow** を開き、`action: health` で実行して 3 段階チェック（`initialize` / `get_rules` & `get_my_status` / `get_changes` カーソル保持）が `allOk: true` になることを確認します。
 3. `action: dry-run`（`slot: am`）で実行し、`result: "dry_run"` が返ることを確認します。
-4. 問題なければ `action: post` で手動 1 回テストするか、Variables に `ENABLE_LIVE_POST=true` を設定して毎日 **09:17 / 19:17 JST** の自動稼働を開始します（毎時 0 分の混雑ズレを避けるため 17 分実行にしています）。
+4. 問題なければ `action: post` で手動 1 回テストするか、Variables に `ENABLE_LIVE_POST=true` を設定して **JST 06:00〜09:00（朝枠）** と **JST 12:00〜17:00（昼枠）** に各 1 回ずつの自動稼働を開始します。全 Fork が同時刻に集中しないよう、`src/schedule-spread.mjs` がリポジトリ名 × 日付 × スロットのハッシュで実行時間（＋既定最大 15 分ジッター）を自動で散らします。
 
 ---
 

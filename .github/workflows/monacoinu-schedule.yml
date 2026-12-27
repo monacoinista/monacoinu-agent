@@ -2,9 +2,16 @@ name: Monacoinu Schedule
 
 on:
   schedule:
-    # 混雑時間帯を避けて JST 09:17 / 19:17 に実行
-    - cron: "17 0 * * *"
-    - cron: "17 10 * * *"
+    # 朝枠: JST 06:00〜09:00（UTC 21:00 / 22:00 / 23:00）
+    - cron: "17 21 * * *"
+    - cron: "17 22 * * *"
+    - cron: "17 23 * * *"
+    # 昼枠: JST 12:00〜17:00（UTC 03:00 / 04:00 / 05:00 / 06:00 / 07:00）
+    - cron: "17 3 * * *"
+    - cron: "17 4 * * *"
+    - cron: "17 5 * * *"
+    - cron: "17 6 * * *"
+    - cron: "17 7 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -95,6 +102,10 @@ jobs:
           POST_MODE: ${{ inputs.post_mode || vars.POST_MODE || 'guest' }}
           IDEMPOTENCY_PREFIX: ${{ vars.IDEMPOTENCY_PREFIX || 'monachaya-agent' }}
           BLOG_RSS_URL: ${{ vars.BLOG_RSS_URL }}
+          SCHEDULE_JITTER_MAX_MIN: ${{ vars.SCHEDULE_JITTER_MAX_MIN || '15' }}
+          AM_TARGET_HOUR: ${{ vars.AM_TARGET_HOUR || '' }}
+          PM_TARGET_HOUR: ${{ vars.PM_TARGET_HOUR || '' }}
+          DISABLE_SCHEDULE_SPREAD: ${{ vars.DISABLE_SCHEDULE_SPREAD || 'false' }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           INPUT_ACTION: ${{ inputs.action }}
@@ -106,15 +117,22 @@ jobs:
           fi
 
           if [ "$EVENT_NAME" = "schedule" ]; then
-            if [ "$EVENT_SCHEDULE" = "17 10 * * *" ]; then
-              SLOT="pm"
-            else
-              SLOT="am"
+            DECISION_JSON="$(node src/schedule-spread.mjs)"
+            SHOULD_RUN="$(node -e "const d=JSON.parse(process.argv[1]); console.log(d.shouldRun?'true':'false');" "$DECISION_JSON")"
+            if [ "$SHOULD_RUN" != "true" ]; then
+              echo "$DECISION_JSON"
+              exit 0
             fi
+            SLOT="$(node -e "const d=JSON.parse(process.argv[1]); console.log(d.slot||'am');" "$DECISION_JSON")"
+            JITTER_MIN="$(node -e "const d=JSON.parse(process.argv[1]); console.log(d.jitterMinutes||0);" "$DECISION_JSON")"
             if [ "$ENABLE_LIVE_POST" = "true" ]; then
               MODE_FLAG="--live"
             else
               MODE_FLAG="--dry-run"
+            fi
+            if [ "$JITTER_MIN" -gt 0 ]; then
+              echo "Schedule spread: waiting ${JITTER_MIN}m before slot=${SLOT}"
+              sleep "$((JITTER_MIN * 60))"
             fi
           else
             SLOT="${INPUT_SLOT:-am}"
