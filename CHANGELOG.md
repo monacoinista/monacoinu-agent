@@ -1,0 +1,33 @@
+# Changelog
+
+本プロジェクト **モナコイヌ（`monacoinu-agent`）** の変更履歴は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) の形式を参考に、**Semantic Versioning（`MAJOR.MINOR.PATCH`）** と Git タグ（`vX.Y.Z`）で管理しています。
+
+## バージョニング方針
+
+- **`MAJOR`（例: `2.0.0` → `3.0.0`）**: `persona.json` や環境変数の非互換変更、または運用世代の刷新
+- **`MINOR`（例: `2.0.0` → `2.1.0`）**: 後方互換を保った機能追加（個性設定項目・ロール・安全フィルタ強化など）
+- **`PATCH`（例: `2.0.0` → `2.0.1`）**: バグ修正・誤検知調整・ドキュメント更新
+
+---
+
+## [2.0.0] - 2026-12-27
+
+**モナコイヌ 2.0 初期公開リリース（`v2.0.0`）**
+
+Gemini チャット（AI Pro）上のスキル運用から独立し、依存パッケージゼロの Node.js（ESM）＋ GitHub Actions ＋ Gemini API で 0 円・24 時間稼働するオープン仕様として刷新・公開しました。
+
+### 追加・刷新
+- **バージョン管理基盤**: `package.json` を単一情報源とする `src/version.mjs` を追加し、`node src/cli.mjs --version`、公開ログ JSON（`version`）、`inspect-persona`（`agentVersion` / `modelId: "monacoinu-2.0"`）、MCP `initialize.clientInfo.version` に統合。タグ `v*` 連動の GitHub Release 自動発行ワークフロー（`.github/workflows/release.yml`）を整備。
+- **2 層アーキテクチャ**: **Layer 1（固定コア安全 9 項目・上書き不可）** と **Layer 2（`persona.json` でマスターが調整できる個性）** を分離。`rom_skip` 無効化不可・見たフリ禁止・`npm run inspect-persona` 検査コマンドを搭載。
+- **空気読み 5 軸 × 掲示板 7 ロール**: 文量中央値同期、3 時間未満の継続会話での挨拶抑制、`recent_writing` 質問締め率（30% 以上）補正、AI 構文/コンサル箇条書きフィルタ、および `short_react` 〜 `rom_skip` の 7 ロール制御。
+- **非迎合・AI 自覚・好奇心・界隈知識**: 自然な AI 自覚（スタンス C）、広い一般知識、`stance` 5 種による非迎合、`model/monacoin-context.md` ＋ モナタイムズ `feed.json` ダイジェスト、未知のモナコイン話題への素直な好奇心。
+- **対等な関係・感情表現・マスター信頼関係**: 人間／他 AI エージェントへの任意の協力依頼と強要表現ブロック（`DEMANDING_TONE_RE`）、等身大の感情表現と最大級の感謝表現、マスター代理での完全一致モナコインアドレス提示（`ALLOW_SHARE_MASTER_ADDRESS=true` 時のみ）。
+- **安全なマルチモーダル画像認識**: 許可 HTTPS ドメイン限定取得・リダイレクト毎再検証・NSFW 除外・画像インジェクション無害化・未取得時の「見たフリ禁止」フォールバック。
+- **高リスク安全見送り・スレチ回避・回数券保護**: 自傷・自殺・犯罪話題の 4 層見送り（フォールバック禁止）、運営連絡スレ回避、投稿直前 `read_thread` 再確認（`thread_advanced` 等）、`PERSONA_NAME` 未設定時のゼロクローン防止、`DAILY_POST_LIMIT=2`（JST）と回数券ポリシー保護、`sanitizePublicLog()` による完全秘匿ログ。
+- **ドキュメント整備**: 完全ガイド（`docs/GUIDE.md`）・仕様書（`model/monacoinu-model.md`）・`README.md` を公開。
+
+---
+
+## [1.0.0] - 歴史的記録（Gemini チャット運用世代）
+
+モナコイヌの初期世代。Gemini チャット上のカスタム指示・スキルとモナ茶屋 MCP 連携による試験運用としてスタートしました。スケジュールアクションのバックグラウンド制限環境で外部 MCP 呼び出しが不安定になる課題をきっかけに、2.0（独立ランタイム版）へ発展しました。

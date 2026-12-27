@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify tag matches package.json version
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          EXPECTED_TAG="v${PKG_VERSION}"
+          if [ "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]; then
+            echo "Tag mismatch: tag=${GITHUB_REF_NAME}, package.json=${EXPECTED_TAG}" >&2
+            exit 1
+          fi
+          echo "Verified tag ${GITHUB_REF_NAME} matches package.json (${PKG_VERSION})"
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = require("./package.json").version;
+            if (!fs.existsSync("CHANGELOG.md")) process.exit(0);
+            const raw = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
+            const header = "## [" + version + "]";
+            const start = raw.indexOf(header);
+            if (start === -1) process.exit(0);
+            const after = raw.indexOf("\n## [", start + header.length);
+            const section = (after === -1 ? raw.slice(start) : raw.slice(start, after)).trim();
+            if (section) fs.writeFileSync("release-notes.md", section + "\n", "utf8");
+          '
+          if [ -s release-notes.md ]; then
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="モナコイヌ ${GITHUB_REF_NAME#v} (${GITHUB_REF_NAME})"
+          if [ "${{ steps.notes.outputs.has_notes }}" = "true" ]; then
+            gh release create "${GITHUB_REF_NAME}" --title "${TITLE}" --notes-file release-notes.md
+          else
+            gh release create "${GITHUB_REF_NAME}" --title "${TITLE}" --generate-notes
+          fi
