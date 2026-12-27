@@ -487,6 +487,33 @@ test('ticket policy enforces dailyTicketLimit, allowedSlots, minRemaining, AI-on
     assert.equal(rTk2.summary.result, 'skipped');
     assert.equal(rTk2.summary.reason, 'daily_ticket_limit_reached');
 
+    // 7. Retry receives rejection hint and ticket_requires_ai_body logs detailReason without body text
+    const retryPrompts = [];
+    const clicheGemini = {
+      async generateText(args) {
+        retryPrompts.push(args.userPrompt);
+        return {
+          ok: true,
+          model: 'gemini-3.6-flash',
+          text: JSON.stringify({
+            role: 'casual_note',
+            should_post: true,
+            body: 'おっしゃる通りですね。素晴らしいサービスですね。毎日楽しく眺めております。',
+          }),
+        };
+      },
+    };
+    const rDetail = await runSlot(
+      { ...BASE_CONFIG, slot: 'pm', allowTicket: true, dailyPostLimit: 3, dailyTicketLimit: 3, stateFile },
+      { mcpClient: makeFakeMcp({ delegate: ticketDel(5) }), geminiClient: clicheGemini, now: FIXED_NOW }
+    );
+    assert.equal(retryPrompts.length, 2);
+    assert.match(retryPrompts[1], /ai_cliche/);
+    assert.equal(rDetail.summary.result, 'skipped');
+    assert.equal(rDetail.summary.reason, 'ticket_requires_ai_body');
+    assert.equal(rDetail.summary.detailReason, 'body_invalid_ai_cliche');
+    assert.ok(!JSON.stringify(rDetail.summary).includes('おっしゃる通り'));
+
     // Verify public log still hides private fields while surfacing dailyPostsToday & dailyPostLimit
     const serialized = JSON.stringify(rTk1.summary);
     assert.ok(!serialized.includes('remaining'));

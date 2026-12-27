@@ -177,6 +177,7 @@ const PUBLIC_LOG_ALLOWLIST = Object.freeze([
   'dryRun',
   'result',
   'reason',
+  'detailReason',
   'delegateMode',
   'threadId',
   'ref',

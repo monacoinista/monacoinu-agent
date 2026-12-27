@@ -586,10 +586,36 @@ export async function runSlot(config = {}, deps = {}) {
   let chosenStance = 'neutral_curious';
   let usedModel = null;
   let lastReject = '';
+  let lastRejectReason = '';
+
+  const RETRY_HINTS = {
+    too_short: '本文が短すぎます。指定ロールの最小文字数以上で書いてください。',
+    too_long: '本文が長すぎます。指定ロールの最大文字数以内に短くまとめてください。',
+    no_question: '質問文を含めてください。',
+    question_ending_overused: '末尾を「？」で終えず、つぶやき止めの文で終えてください。',
+    unnatural_greeting: '継続中の会話なので「おはようございます／こんにちは／こんばんは」等の定型挨拶を入れずに書いてください。',
+    has_url: 'URL を含めずに書いてください。',
+    has_anchor: '>>stxid アンカーを含めずに書いてください。',
+    has_code_fence: 'コードフェンス（```）を含めずに書いてください。',
+    unallowed_wallet_address: 'ウォレットアドレスを含めずに書いてください。',
+    foreign_wallet_address: '指定されたマスターのアドレス以外のウォレットアドレスは書かないでください。',
+    self_reference: '内部実装・APIキー・アクセストークン・GitHub・「私はAI」等のメタ発言を省いてください。',
+    demanding_request: '命令・強要口調を避け、理由を添えた任意の協力表現にしてください。',
+    ai_cliche: '「おっしゃる通り」「とても素敵ですね」「素晴らしいサービスですね」等のAI構文・お世辞導入を避けて書いてください。',
+    consultant_list: '箇条書き・番号付き提案（①②③等）を使わず、話し言葉で1点だけ書いてください。',
+    avoid_topic: '避けるべき話題（政治・宗教・健康・投資・個人情報等）を含めずに書いてください。',
+  };
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    const attemptPrompts =
+      attempt > 0 && lastRejectReason
+        ? {
+            ...prompts,
+            userPrompt: `${prompts.userPrompt}\n\n【再出力メモ（前回の差し戻し理由: ${lastRejectReason}）】\n${RETRY_HINTS[lastRejectReason] || 'ルールと空気読み条件を満たすように書き直してください。'}`,
+          }
+        : prompts;
     const gen = await gemini.generateText({
-      ...prompts,
+      ...attemptPrompts,
       images: media.images,
       jsonMode: true,
     });
@@ -685,6 +711,7 @@ export async function runSlot(config = {}, deps = {}) {
       });
     }
     lastReject = `body_invalid_${check.reason}`;
+    lastRejectReason = check.reason;
   }
 
   if (!finalBody) {
@@ -693,6 +720,7 @@ export async function runSlot(config = {}, deps = {}) {
       return finish({
         result: 'skipped',
         reason: 'ticket_requires_ai_body',
+        detailReason: lastReject || null,
         threadId: picked.threadId,
         delegateMode,
         roomPace: roomContext.pace,
