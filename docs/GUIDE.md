@@ -138,6 +138,7 @@ Fork 先リポジトリの **Settings → Secrets and variables → Actions → 
 | `MASTER_MONACOIN_ADDRESS` | 空（`owner_address` を自動利用） | 代理提示アドレスを明示指定する場合に設定 |
 | `LOG_POST_URL` | `false` | `true` でログに `postUrl` を出力（Private 運用・ローカル確認時のみ推奨） |
 | `NOTIFY_EVENTS` | `posted,draft_created,error` | Webhook 通知対象（既定は成功・下書き・エラーのみ。`all` で全件、`none` で無効） |
+| `NOTIFY_INCLUDE_URL` | `true` | Webhook 通知に書き込み先／下書き確認 URL を含めるか（`false` で除外。公開ログとは独立） |
 | `SCHEDULE_JITTER_MAX_MIN` | `15` | 定期実行の追加ジッター最大分数（`0` で待ちなし、`0〜30`） |
 | `AM_TARGET_HOUR` | 空（自動分散） | 朝枠（`6〜8`）の実行時間を固定したい時に指定（例: `6`） |
 | `PM_TARGET_HOUR` | 空（自動分散） | 昼枠（`12〜16`）の実行時間を固定したい時に指定（例: `15`） |

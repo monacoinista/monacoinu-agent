@@ -248,7 +248,11 @@ export function shouldNotifyResult(result, notifyEvents = 'posted,draft_created,
   return allowed.includes(String(result || '').trim().toLowerCase());
 }
 
-export function formatNotificationMessage(safeSummary = {}, personaName = '') {
+export function formatNotificationMessage(
+  safeSummary = {},
+  personaName = '',
+  { includeUrl = true } = {}
+) {
   const label = personaName ? `【${personaName}】` : '【monacoinu-agent】';
   const r = safeSummary.result || 'unknown';
   const ver = safeSummary.version ? `v${safeSummary.version}` : '';
@@ -266,7 +270,14 @@ export function formatNotificationMessage(safeSummary = {}, personaName = '') {
     ].filter(Boolean);
     const lines = [`${headParts} ✅ 書き込み成功`];
     if (details.length) lines.push(details.join(' / '));
-    if (safeSummary.postUrl) lines.push(safeSummary.postUrl);
+    if (includeUrl !== false) {
+      const targetUrl =
+        safeSummary.postUrl ||
+        (safeSummary.threadId
+          ? `https://monachaya.party/thread/${safeSummary.threadId}${safeSummary.ref ? `#${safeSummary.ref}` : ''}`
+          : '');
+      if (targetUrl) lines.push(`書き込み先: ${targetUrl}`);
+    }
     return lines.join('\n');
   }
   if (r === 'draft_created') {
@@ -276,7 +287,12 @@ export function formatNotificationMessage(safeSummary = {}, personaName = '') {
     ].filter(Boolean);
     const lines = [`${headParts} 📝 下書き作成`];
     if (details.length) lines.push(details.join(' / '));
-    if (safeSummary.postUrl) lines.push(safeSummary.postUrl);
+    if (includeUrl !== false) {
+      const targetUrl =
+        safeSummary.postUrl ||
+        (safeSummary.threadId ? `https://monachaya.party/thread/${safeSummary.threadId}` : '');
+      if (targetUrl) lines.push(`確認URL: ${targetUrl}`);
+    }
     return lines.join('\n');
   }
   if (r === 'error' || r === 'unknown') {
@@ -289,8 +305,13 @@ export function formatNotificationMessage(safeSummary = {}, personaName = '') {
   return `${headParts} ℹ️ ${r}: ${extra}`;
 }
 
-export function buildWebhookPayload(webhookUrl, safeSummary = {}, personaName = '') {
-  const message = formatNotificationMessage(safeSummary, personaName);
+export function buildWebhookPayload(
+  webhookUrl,
+  safeSummary = {},
+  personaName = '',
+  options = {}
+) {
+  const message = formatNotificationMessage(safeSummary, personaName, options);
   if (isDiscordWebhook(webhookUrl)) {
     return { content: message };
   }
@@ -301,7 +322,7 @@ async function notifyWebhook(
   webhookUrl,
   safeSummary,
   fetchImpl = fetch,
-  { personaName = '', notifyEvents = 'posted,draft_created,error' } = {}
+  { personaName = '', notifyEvents = 'posted,draft_created,error', includeUrl = true } = {}
 ) {
   const clean = String(webhookUrl || '').trim();
   if (!clean || !/^https:\/\//i.test(clean)) return;
@@ -310,7 +331,7 @@ async function notifyWebhook(
     await fetchImpl(clean, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildWebhookPayload(clean, safeSummary, personaName)),
+      body: JSON.stringify(buildWebhookPayload(clean, safeSummary, personaName, { includeUrl })),
     });
   } catch {
     // Ignore webhook failures so agent result is preserved
@@ -377,14 +398,20 @@ export async function runSlot(config = {}, deps = {}) {
 
   const notifyEvents =
     config.notifyEvents !== undefined ? config.notifyEvents : 'posted,draft_created,error';
+  const notifyIncludeUrl = config.notifyIncludeUrl !== false;
   let activePersonaName = String(config.personaName || '').trim();
 
   const finish = async (fields, previewBody) => {
     const summary = sanitizePublicLog({ ...baseLog, ...fields }, { includePostUrl: logPostUrl });
     if (config.notifyWebhookUrl) {
-      await notifyWebhook(config.notifyWebhookUrl, summary, fetchImpl, {
+      const notifySummary = sanitizePublicLog(
+        { ...baseLog, ...fields },
+        { includePostUrl: notifyIncludeUrl }
+      );
+      await notifyWebhook(config.notifyWebhookUrl, notifySummary, fetchImpl, {
         personaName: activePersonaName,
         notifyEvents,
+        includeUrl: notifyIncludeUrl,
       });
     }
     return previewBody !== undefined ? { summary, previewBody } : { summary };

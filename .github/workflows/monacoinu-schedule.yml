@@ -103,6 +103,7 @@ jobs:
           IDEMPOTENCY_PREFIX: ${{ vars.IDEMPOTENCY_PREFIX || 'monachaya-agent' }}
           BLOG_RSS_URL: ${{ vars.BLOG_RSS_URL }}
           NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS || 'posted,draft_created,error' }}
+          NOTIFY_INCLUDE_URL: ${{ vars.NOTIFY_INCLUDE_URL || 'true' }}
           SCHEDULE_JITTER_MAX_MIN: ${{ vars.SCHEDULE_JITTER_MAX_MIN || '15' }}
           AM_TARGET_HOUR: ${{ vars.AM_TARGET_HOUR || '' }}
           PM_TARGET_HOUR: ${{ vars.PM_TARGET_HOUR || '' }}

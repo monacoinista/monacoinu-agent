@@ -109,6 +109,7 @@ Environment variables:
   BLOG_RSS_URL             (optional public RSS URL)
   NOTIFY_WEBHOOK_URL       (optional HTTPS webhook URL: Discord / Slack / Google Chat)
   NOTIFY_EVENTS            (default: posted,draft_created,error; or 'all' / 'none')
+  NOTIFY_INCLUDE_URL       (true | false, default: true; include post/draft URL in webhook notification)
 `);
 }
 
@@ -158,6 +159,7 @@ function buildConfigFromEnv(opts) {
       process.env.NOTIFY_EVENTS !== undefined
         ? process.env.NOTIFY_EVENTS
         : 'posted,draft_created,error',
+    notifyIncludeUrl: process.env.NOTIFY_INCLUDE_URL !== 'false',
     slot: opts.slot,
   };
 }

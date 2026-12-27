@@ -98,6 +98,7 @@ Gemini チャット（AI Pro）のスケジュールアクションはバック�
 | `MASTER_MONACOIN_ADDRESS` | 空（`owner_address` を自動利用） | 代理提示に使うマスターのモナコインアドレスを明示指定する場合に設定 |
 | `LOG_POST_URL` | `false` | `true` にするとログに `postUrl` を出力（Private 運用・ローカル時のみ推奨） |
 | `NOTIFY_EVENTS` | `posted,draft_created,error` | Webhook 通知する結果（`all` で全件、`none` で無効） |
+| `NOTIFY_INCLUDE_URL` | `true` | Webhook 通知に書き込み先／下書き確認 URL を含めるか（公開ログは常に `LOG_POST_URL` で個別制御） |
 | `POST_MODE` | `guest` | `guest`（委任投稿）または `draft`（下書き作成のみ） |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | 優先利用する Gemini モデル名 |
 | `IDEMPOTENCY_PREFIX` | `monachaya-agent` | 二重投稿防止キーの接頭辞 |

@@ -1329,7 +1329,7 @@ test('webhook notifications auto-detect Discord vs Slack and honor NOTIFY_EVENTS
   );
   assert.equal(sent.length, 0);
 
-  await runSlot(
+  const rPosted = await runSlot(
     {
       ...BASE_CONFIG,
       dryRun: false,
@@ -1337,7 +1337,38 @@ test('webhook notifications auto-detect Discord vs Slack and honor NOTIFY_EVENTS
     },
     { mcpClient: makeFakeMcp(), geminiClient: makeFakeGemini(), fetchImpl: captureFetch, now: FIXED_NOW }
   );
+  assert.equal(rPosted.summary.postUrl, undefined);
   assert.equal(sent.length, 1);
   assert.match(sent[0].body.content, /書き込み成功/);
+  assert.match(sent[0].body.content, /書き込み先: https:\/\/monachaya\.party\/thread\/268010112#g:999/);
   assert.ok(!sent[0].body.content.includes('MOWNER'));
+
+  // notifyIncludeUrl: false omits URL even from webhook notification
+  sent.length = 0;
+  await runSlot(
+    {
+      ...BASE_CONFIG,
+      dryRun: false,
+      notifyIncludeUrl: false,
+      notifyWebhookUrl: 'https://discord.com/api/webhooks/123/abc',
+    },
+    { mcpClient: makeFakeMcp(), geminiClient: makeFakeGemini(), fetchImpl: captureFetch, now: FIXED_NOW }
+  );
+  assert.equal(sent.length, 1);
+  assert.ok(!sent[0].body.content.includes('https://monachaya.party/'));
+
+  // draft_created includes draft URL by default while public summary omits postUrl
+  sent.length = 0;
+  const rDraftNotify = await runSlot(
+    {
+      ...BASE_CONFIG,
+      postMode: 'draft',
+      dryRun: false,
+      notifyWebhookUrl: 'https://discord.com/api/webhooks/123/abc',
+    },
+    { mcpClient: makeFakeMcp({ scope: 'draft' }), geminiClient: makeFakeGemini(), fetchImpl: captureFetch, now: FIXED_NOW }
+  );
+  assert.equal(rDraftNotify.summary.postUrl, undefined);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].body.content, /確認URL: https:\/\/monachaya\.party\/draft\/d:42/);
 });

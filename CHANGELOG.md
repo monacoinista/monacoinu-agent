@@ -10,6 +10,13 @@
 
 ---
 
+## [2.1.4] - 2026-12-27
+
+### 改善
+- **Webhook 通知への書き込み先 URL 標準添付**: 公開 GitHub Actions ログでは `postUrl` を既定非出力のまま維持しつつ、自分宛の Webhook 通知（Discord / Slack / Google Chat）には書き込み先／下書き確認 URL（`postUrl`、未返却時は `threadId` から補完）を既定で含めるよう改善（共有チャンネル向け等に除外したい場合は `NOTIFY_INCLUDE_URL=false`）。
+
+---
+
 ## [2.1.3] - 2026-12-27
 
 ### 修正・改善
