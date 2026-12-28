@@ -44,9 +44,24 @@ export function pickDailySlotPlan({
   return { targetHour, jitterMinutes };
 }
 
+export function parseCronScheduleJstHour(eventSchedule = '') {
+  const raw = String(eventSchedule || '').trim();
+  if (!raw) return null;
+  const parts = raw.split(/\s+/);
+  if (parts.length < 5) return null;
+  if (!/^\d+$/.test(parts[1])) return null;
+  const utcHour = Number.parseInt(parts[1], 10);
+  if (!Number.isInteger(utcHour) || utcHour < 0 || utcHour > 23) return null;
+  return {
+    utcHour,
+    jstHour: (utcHour + 9) % 24,
+  };
+}
+
 export function shouldRunScheduledNow({
   seed = 'default',
   now = new Date(),
+  eventSchedule = '',
   postedSlots = [],
   amHours = DEFAULT_AM_HOURS,
   pmHours = DEFAULT_PM_HOURS,
@@ -55,7 +70,28 @@ export function shouldRunScheduledNow({
   jitterMaxMinutes = DEFAULT_JITTER_MAX_MIN,
   disableSpread = false,
 } = {}) {
-  const { dateCompact, hour } = getJstParts(now);
+  const { dateCompact, hour: actualHour } = getJstParts(now);
+  const scheduled = parseCronScheduleJstHour(eventSchedule);
+  const hour = scheduled ? scheduled.jstHour : actualHour;
+  const delayed = Boolean(scheduled && scheduled.jstHour !== actualHour);
+  const meta = {
+    jstDate: dateCompact,
+    jstHour: actualHour,
+    scheduledHour: scheduled ? scheduled.jstHour : null,
+    delayed,
+  };
+
+  if (delayed && scheduled.jstHour >= 12 && actualHour < 6) {
+    return {
+      shouldRun: false,
+      slot: 'pm',
+      reason: 'delayed_past_midnight',
+      ...meta,
+      targetHour: null,
+      jitterMinutes: 0,
+    };
+  }
+
   let slot = '';
   let hours = [];
   if (amHours.includes(hour)) {
@@ -69,8 +105,7 @@ export function shouldRunScheduledNow({
       shouldRun: false,
       slot: '',
       reason: 'outside_window',
-      jstDate: dateCompact,
-      jstHour: hour,
+      ...meta,
       targetHour: null,
       jitterMinutes: 0,
     };
@@ -81,8 +116,7 @@ export function shouldRunScheduledNow({
       shouldRun: false,
       slot,
       reason: 'slot_already_posted_today',
-      jstDate: dateCompact,
-      jstHour: hour,
+      ...meta,
       targetHour: null,
       jitterMinutes: 0,
     };
@@ -93,8 +127,7 @@ export function shouldRunScheduledNow({
       shouldRun: true,
       slot,
       reason: 'spread_disabled',
-      jstDate: dateCompact,
-      jstHour: hour,
+      ...meta,
       targetHour: hour,
       jitterMinutes: 0,
     };
@@ -110,10 +143,9 @@ export function shouldRunScheduledNow({
         shouldRun: true,
         slot,
         reason: 'matched_fixed_hour',
-        jstDate: dateCompact,
-        jstHour: hour,
+        ...meta,
         targetHour: fixedHour,
-        jitterMinutes: plan.jitterMinutes,
+        jitterMinutes: delayed ? 0 : plan.jitterMinutes,
       };
     }
     if (hour === finalHour && fixedHour < hour) {
@@ -121,8 +153,7 @@ export function shouldRunScheduledNow({
         shouldRun: true,
         slot,
         reason: 'window_catchup',
-        jstDate: dateCompact,
-        jstHour: hour,
+        ...meta,
         targetHour: fixedHour,
         jitterMinutes: 0,
       };
@@ -131,8 +162,7 @@ export function shouldRunScheduledNow({
       shouldRun: false,
       slot,
       reason: 'not_fixed_hour',
-      jstDate: dateCompact,
-      jstHour: hour,
+      ...meta,
       targetHour: fixedHour,
       jitterMinutes: 0,
     };
@@ -152,10 +182,9 @@ export function shouldRunScheduledNow({
       shouldRun: true,
       slot,
       reason: 'matched_target_hour',
-      jstDate: dateCompact,
-      jstHour: hour,
+      ...meta,
       targetHour: plan.targetHour,
-      jitterMinutes: plan.jitterMinutes,
+      jitterMinutes: delayed ? 0 : plan.jitterMinutes,
     };
   }
 
@@ -165,8 +194,7 @@ export function shouldRunScheduledNow({
       shouldRun: true,
       slot,
       reason: 'window_catchup',
-      jstDate: dateCompact,
-      jstHour: hour,
+      ...meta,
       targetHour: plan.targetHour,
       jitterMinutes: 0,
     };
@@ -176,8 +204,7 @@ export function shouldRunScheduledNow({
     shouldRun: false,
     slot,
     reason: 'not_target_hour',
-    jstDate: dateCompact,
-    jstHour: hour,
+    ...meta,
     targetHour: plan.targetHour,
     jitterMinutes: 0,
   };
@@ -208,6 +235,7 @@ function main() {
   const decision = shouldRunScheduledNow({
     seed,
     now,
+    eventSchedule: process.env.EVENT_SCHEDULE || '',
     postedSlots: dailyCounts.slots,
     amTargetHour,
     pmTargetHour,

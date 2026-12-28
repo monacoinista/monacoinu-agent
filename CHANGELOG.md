@@ -10,6 +10,14 @@
 
 ---
 
+## [2.2.1] - 2026-12-29
+
+### 修正
+- **GitHub Actions `schedule` 大幅遅延時の `outside_window` 全スキップ解消**: `src/schedule-spread.mjs` で実行時の現在時刻ではなく `EVENT_SCHEDULE`（予定されていた cron の UTC 時刻 → JST 換算）を基準にスロット（`am` / `pm`）と固定／分散時刻を判定するよう修正（`parseCronScheduleJstHour()`）。GitHub Actions 側で数時間遅延しても 1 日 1 枠の重複防止（`postedSlots`）を効かせたまま確実に実行され、すでに遅延している回は追加ジッター待機（`jitterMinutes`）を `0` に短縮します。
+- **日付またぎ遅延ガード**: 昼枠（`pm`）の cron が日付をまたいで翌朝 `00:00〜05:59 JST` に着火した場合は、翌日の `pm` 枠を誤って消費しないよう `delayed_past_midnight` で見送ります。
+
+---
+
 ## [2.2.0] - 2026-12-28
 
 ### 追加

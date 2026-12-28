@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   getJstParts,
+  parseCronScheduleJstHour,
   pickDailySlotPlan,
   shouldRunScheduledNow,
 } from '../src/schedule-spread.mjs';
@@ -110,4 +111,70 @@ test('shouldRunScheduledNow enforces window, target hour, catch-up at final hour
   assert.equal(fixedPmOk.shouldRun, true);
   assert.equal(fixedPmOk.reason, 'matched_fixed_hour');
   assert.equal(fixedPmOk.slot, 'pm');
+});
+
+test('parseCronScheduleJstHour converts UTC cron hours to JST hours', () => {
+  assert.deepEqual(parseCronScheduleJstHour('17 21 * * *'), { utcHour: 21, jstHour: 6 });
+  assert.deepEqual(parseCronScheduleJstHour('17 6 * * *'), { utcHour: 6, jstHour: 15 });
+  assert.equal(parseCronScheduleJstHour(''), null);
+  assert.equal(parseCronScheduleJstHour('17 * * * *'), null);
+  assert.equal(parseCronScheduleJstHour('bad cron'), null);
+});
+
+test('shouldRunScheduledNow uses EVENT_SCHEDULE when GitHub Actions delays cron execution', () => {
+  const seed = 'test/repo';
+
+  // AM 06:17 cron delayed to 10:06 JST (01:06 UTC) still runs as am with 0 jitter
+  const delayedAm = shouldRunScheduledNow({
+    seed,
+    now: new Date('2026-12-28T01:06:00.000Z'), // 10:06 JST
+    eventSchedule: '17 21 * * *',
+    amTargetHour: 6,
+    pmTargetHour: 15,
+    jitterMaxMinutes: 15,
+  });
+  assert.equal(delayedAm.shouldRun, true);
+  assert.equal(delayedAm.slot, 'am');
+  assert.equal(delayedAm.reason, 'matched_fixed_hour');
+  assert.equal(delayedAm.scheduledHour, 6);
+  assert.equal(delayedAm.jstHour, 10);
+  assert.equal(delayedAm.delayed, true);
+  assert.equal(delayedAm.jitterMinutes, 0);
+
+  // Already posted guard still prevents duplicate execution on delayed crons
+  const delayedAmDup = shouldRunScheduledNow({
+    seed,
+    now: new Date('2026-12-28T01:06:00.000Z'),
+    eventSchedule: '17 21 * * *',
+    amTargetHour: 6,
+    pmTargetHour: 15,
+    postedSlots: ['am'],
+  });
+  assert.equal(delayedAmDup.shouldRun, false);
+  assert.equal(delayedAmDup.reason, 'slot_already_posted_today');
+
+  // PM 15:17 cron delayed to 20:39 JST (11:39 UTC) still runs as pm with 0 jitter
+  const delayedPm = shouldRunScheduledNow({
+    seed,
+    now: new Date('2026-12-28T11:39:00.000Z'), // 20:39 JST
+    eventSchedule: '17 6 * * *',
+    amTargetHour: 6,
+    pmTargetHour: 15,
+    jitterMaxMinutes: 15,
+  });
+  assert.equal(delayedPm.shouldRun, true);
+  assert.equal(delayedPm.slot, 'pm');
+  assert.equal(delayedPm.delayed, true);
+  assert.equal(delayedPm.jitterMinutes, 0);
+
+  // PM 16:17 cron delayed past midnight to 01:38 JST skips to avoid consuming next day's pm slot
+  const pastMidnight = shouldRunScheduledNow({
+    seed,
+    now: new Date('2026-12-28T16:38:00.000Z'), // 2026-12-29 01:38 JST
+    eventSchedule: '17 7 * * *',
+    amTargetHour: 6,
+    pmTargetHour: 15,
+  });
+  assert.equal(pastMidnight.shouldRun, false);
+  assert.equal(pastMidnight.reason, 'delayed_past_midnight');
 });
