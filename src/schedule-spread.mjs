@@ -6,6 +6,8 @@ import { loadDailyState, countDailyPosts } from './state.mjs';
 export const DEFAULT_AM_HOURS = Object.freeze([6, 7, 8]);
 export const DEFAULT_PM_HOURS = Object.freeze([12, 13, 14, 15, 16]);
 export const DEFAULT_JITTER_MAX_MIN = 15;
+export const DEFAULT_MIN_INTERVAL_HOURS = 4;
+export const DEFAULT_DAILY_POST_LIMIT = 2;
 
 export function getJstParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -210,9 +212,94 @@ export function shouldRunScheduledNow({
   };
 }
 
+export function getLatestPostMs(posts = []) {
+  if (!Array.isArray(posts)) return null;
+  let latest = null;
+  for (const p of posts) {
+    const ms = p?.at ? Date.parse(String(p.at)) : Number.NaN;
+    if (Number.isFinite(ms) && (latest === null || ms > latest)) {
+      latest = ms;
+    }
+  }
+  return latest;
+}
+
+export function shouldRunDailyQuotaNow({
+  now = new Date(),
+  postedSlots = [],
+  posts = [],
+  dailyPostLimit = DEFAULT_DAILY_POST_LIMIT,
+  minIntervalHours = DEFAULT_MIN_INTERVAL_HOURS,
+} = {}) {
+  const { dateCompact, hour: actualHour } = getJstParts(now);
+  const limit = Math.max(1, Number.parseInt(String(dailyPostLimit ?? DEFAULT_DAILY_POST_LIMIT), 10) || DEFAULT_DAILY_POST_LIMIT);
+  const intervalHours = Math.max(0, Number.parseFloat(String(minIntervalHours ?? DEFAULT_MIN_INTERVAL_HOURS)) || 0);
+  const dailyTotal = Math.max(
+    Array.isArray(posts) ? posts.length : 0,
+    Array.isArray(postedSlots) ? postedSlots.length : 0
+  );
+  const base = {
+    jstDate: dateCompact,
+    jstHour: actualHour,
+    dailyTotal,
+    dailyPostLimit: limit,
+    minIntervalHours: intervalHours,
+    jitterMinutes: 0,
+  };
+
+  if (dailyTotal >= limit) {
+    return {
+      shouldRun: false,
+      slot: '',
+      reason: 'daily_limit_reached',
+      ...base,
+    };
+  }
+
+  const latestMs = getLatestPostMs(posts);
+  if (latestMs !== null && intervalHours > 0) {
+    const elapsedMs = now.getTime() - latestMs;
+    const requiredMs = intervalHours * 3600 * 1000;
+    if (elapsedMs >= 0 && elapsedMs < requiredMs) {
+      return {
+        shouldRun: false,
+        slot: '',
+        reason: 'min_interval_not_elapsed',
+        ...base,
+      };
+    }
+  }
+
+  const slot = !postedSlots.includes('am') ? 'am' : !postedSlots.includes('pm') ? 'pm' : 'am';
+  return {
+    shouldRun: true,
+    slot,
+    reason: 'daily_quota_ready',
+    ...base,
+  };
+}
+
 function main() {
   const seed = process.env.GITHUB_REPOSITORY || process.env.PERSONA_NAME || 'default';
   const stateFile = process.env.STATE_FILE || '.local/daily-state.json';
+  const scheduleMode = String(process.env.SCHEDULE_MODE || 'daily_quota').trim().toLowerCase();
+  const now = new Date();
+  const { dateCompact } = getJstParts(now);
+  const dailyState = loadDailyState(stateFile, dateCompact);
+  const dailyCounts = countDailyPosts(dailyState);
+
+  if (scheduleMode !== 'window') {
+    const decision = shouldRunDailyQuotaNow({
+      now,
+      postedSlots: dailyCounts.slots,
+      posts: dailyState.posts,
+      dailyPostLimit: process.env.DAILY_POST_LIMIT,
+      minIntervalHours: process.env.MIN_POST_INTERVAL_HOURS ?? DEFAULT_MIN_INTERVAL_HOURS,
+    });
+    console.log(JSON.stringify(decision));
+    return;
+  }
+
   const rawJitter = process.env.SCHEDULE_JITTER_MAX_MIN;
   const jitterMaxMinutes =
     rawJitter !== undefined && String(rawJitter).trim() !== ''
@@ -226,11 +313,6 @@ function main() {
   const amTargetHour = parseOptionalHour(process.env.AM_TARGET_HOUR);
   const pmTargetHour = parseOptionalHour(process.env.PM_TARGET_HOUR);
   const disableSpread = process.env.DISABLE_SCHEDULE_SPREAD === 'true';
-
-  const now = new Date();
-  const { dateCompact } = getJstParts(now);
-  const dailyState = loadDailyState(stateFile, dateCompact);
-  const dailyCounts = countDailyPosts(dailyState);
 
   const decision = shouldRunScheduledNow({
     seed,

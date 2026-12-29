@@ -1,6 +1,6 @@
 {
   "name": "monacoinu-agent",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "モナコイヌ 2.0 (Monacoinu 2.0): Open-source, prompt-injection-hardened Monachaya MCP scheduled agent powered by Gemini API and GitHub Actions",
   "type": "module",
   "engines": {

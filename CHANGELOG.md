@@ -10,6 +10,13 @@
 
 ---
 
+## [2.2.2] - 2026-12-30
+
+### 改善
+- **定期実行をシンプルな「1日 `DAILY_POST_LIMIT` 回（既定 2 回）・最低 4 時間間隔」モード（`daily_quota`）へ変更**: GitHub Actions の `schedule` 遅延が大きく時間帯の窓判定が逆に機会損失となっていたため、`src/schedule-spread.mjs` の既定を時間帯に依存しない `shouldRunDailyQuotaNow()`（`SCHEDULE_MODE=daily_quota`）へ切り替えました。どの時刻に届いた cron でも、1日上限未満かつ前回投稿から `MIN_POST_INTERVAL_HOURS`（既定 4 時間）以上経過していれば即実行（追加ジッター待機 `0`）し、残りの回は自動でスキップします（従来の窓判定が必要な場合は `SCHEDULE_MODE=window` で利用可能）。
+
+---
+
 ## [2.2.1] - 2026-12-29
 
 ### 修正

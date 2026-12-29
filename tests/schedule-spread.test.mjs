@@ -5,6 +5,7 @@ import {
   getJstParts,
   parseCronScheduleJstHour,
   pickDailySlotPlan,
+  shouldRunDailyQuotaNow,
   shouldRunScheduledNow,
 } from '../src/schedule-spread.mjs';
 
@@ -177,4 +178,56 @@ test('shouldRunScheduledNow uses EVENT_SCHEDULE when GitHub Actions delays cron 
   });
   assert.equal(pastMidnight.shouldRun, false);
   assert.equal(pastMidnight.reason, 'delayed_past_midnight');
+});
+
+test('shouldRunDailyQuotaNow runs up to dailyPostLimit regardless of hour with min interval guard', () => {
+  // First post of the day at any hour (e.g. 01:38 JST) runs as am with 0 jitter
+  const first = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-28T16:38:00.000Z'),
+    postedSlots: [],
+    posts: [],
+    dailyPostLimit: 2,
+    minIntervalHours: 4,
+  });
+  assert.equal(first.shouldRun, true);
+  assert.equal(first.slot, 'am');
+  assert.equal(first.reason, 'daily_quota_ready');
+  assert.equal(first.jitterMinutes, 0);
+
+  // Follow-up cron 1.2h later skips to prevent back-to-back double posting
+  const tooSoon = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-28T17:49:00.000Z'),
+    postedSlots: ['am'],
+    posts: [{ slot: 'am', at: '2026-12-28T16:38:00.000Z' }],
+    dailyPostLimit: 2,
+    minIntervalHours: 4,
+  });
+  assert.equal(tooSoon.shouldRun, false);
+  assert.equal(tooSoon.reason, 'min_interval_not_elapsed');
+
+  // Cron 8.5h later runs as pm
+  const second = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-29T01:06:00.000Z'),
+    postedSlots: ['am'],
+    posts: [{ slot: 'am', at: '2026-12-28T16:38:00.000Z' }],
+    dailyPostLimit: 2,
+    minIntervalHours: 4,
+  });
+  assert.equal(second.shouldRun, true);
+  assert.equal(second.slot, 'pm');
+  assert.equal(second.reason, 'daily_quota_ready');
+
+  // Once 2 posts are done, all remaining crons skip
+  const done = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-29T11:39:00.000Z'),
+    postedSlots: ['am', 'pm'],
+    posts: [
+      { slot: 'am', at: '2026-12-28T16:38:00.000Z' },
+      { slot: 'pm', at: '2026-12-29T01:06:00.000Z' },
+    ],
+    dailyPostLimit: 2,
+    minIntervalHours: 4,
+  });
+  assert.equal(done.shouldRun, false);
+  assert.equal(done.reason, 'daily_limit_reached');
 });
