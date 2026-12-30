@@ -231,3 +231,63 @@ test('shouldRunDailyQuotaNow runs up to dailyPostLimit regardless of hour with m
   assert.equal(done.shouldRun, false);
   assert.equal(done.reason, 'daily_limit_reached');
 });
+
+test('shouldRunDailyQuotaNow supports up to 4 posts/day with unique slot labels and auto 2h interval', () => {
+  const s1 = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-30T01:00:00.000Z'),
+    postedSlots: [],
+    posts: [],
+    dailyPostLimit: 4,
+  });
+  assert.equal(s1.shouldRun, true);
+  assert.equal(s1.slot, 'am');
+  assert.equal(s1.minIntervalHours, 2);
+
+  const s2 = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-30T03:05:00.000Z'),
+    postedSlots: ['am'],
+    posts: [{ slot: 'am', at: '2026-12-30T01:00:00.000Z' }],
+    dailyPostLimit: 4,
+  });
+  assert.equal(s2.shouldRun, true);
+  assert.equal(s2.slot, 'pm');
+
+  const s3 = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-30T05:10:00.000Z'),
+    postedSlots: ['am', 'pm'],
+    posts: [
+      { slot: 'am', at: '2026-12-30T01:00:00.000Z' },
+      { slot: 'pm', at: '2026-12-30T03:05:00.000Z' },
+    ],
+    dailyPostLimit: 4,
+  });
+  assert.equal(s3.shouldRun, true);
+  assert.equal(s3.slot, 's3');
+
+  const s4 = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-30T07:15:00.000Z'),
+    postedSlots: ['am', 'pm', 's3'],
+    posts: [
+      { slot: 'am', at: '2026-12-30T01:00:00.000Z' },
+      { slot: 'pm', at: '2026-12-30T03:05:00.000Z' },
+      { slot: 's3', at: '2026-12-30T05:10:00.000Z' },
+    ],
+    dailyPostLimit: 4,
+  });
+  assert.equal(s4.shouldRun, true);
+  assert.equal(s4.slot, 's4');
+
+  const limitHit = shouldRunDailyQuotaNow({
+    now: new Date('2026-12-30T10:00:00.000Z'),
+    postedSlots: ['am', 'pm', 's3', 's4'],
+    posts: [
+      { slot: 'am', at: '2026-12-30T01:00:00.000Z' },
+      { slot: 'pm', at: '2026-12-30T03:05:00.000Z' },
+      { slot: 's3', at: '2026-12-30T05:10:00.000Z' },
+      { slot: 's4', at: '2026-12-30T07:15:00.000Z' },
+    ],
+    dailyPostLimit: 4,
+  });
+  assert.equal(limitHit.shouldRun, false);
+  assert.equal(limitHit.reason, 'daily_limit_reached');
+});

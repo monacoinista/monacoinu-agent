@@ -56,7 +56,8 @@ export function getJstDateInfo(date = new Date()) {
 
 export function buildIdempotencyKey({ prefix = 'monachaya-agent', jstCompact, slot, threadId }) {
   const cleanPrefix = String(prefix || 'monachaya-agent').replace(/[^0-9A-Za-z_-]/g, '');
-  const cleanSlot = slot === 'pm' ? 'pm' : 'am';
+  const rawSlot = String(slot || '').trim().toLowerCase();
+  const cleanSlot = rawSlot === 'pm' || /^s\d+$/.test(rawSlot) ? rawSlot : 'am';
   const raw = `${cleanPrefix}-${jstCompact}-${cleanSlot}-${threadId}`;
   const sanitized = raw.replace(/[^0-9A-Za-z_-]/g, '').slice(0, 56);
   return sanitized.length >= 8 ? sanitized : `${sanitized}-00000000`.slice(0, 8);
@@ -546,7 +547,12 @@ export async function runSlot(config = {}, deps = {}) {
           dailyPostLimit,
         });
       }
-      if (!ticketAllowedSlots.includes(slot)) {
+      const slotAllowedForTicket =
+        ticketAllowedSlots.includes(slot) ||
+        (/^s\d+$/.test(String(slot || '')) &&
+          ticketAllowedSlots.includes('am') &&
+          ticketAllowedSlots.includes('pm'));
+      if (!slotAllowedForTicket) {
         return finish({
           result: 'skipped',
           reason: 'ticket_slot_not_allowed',

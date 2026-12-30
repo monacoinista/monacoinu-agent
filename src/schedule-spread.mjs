@@ -224,16 +224,33 @@ export function getLatestPostMs(posts = []) {
   return latest;
 }
 
+export function pickNextDailySlot(postedSlots = [], limit = DEFAULT_DAILY_POST_LIMIT) {
+  const used = new Set(Array.isArray(postedSlots) ? postedSlots : []);
+  if (!used.has('am')) return 'am';
+  if (!used.has('pm')) return 'pm';
+  const maxIndex = Math.max(limit + 2, used.size + 3);
+  for (let i = 3; i <= maxIndex; i++) {
+    const candidate = `s${i}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `s${used.size + 1}`;
+}
+
 export function shouldRunDailyQuotaNow({
   now = new Date(),
   postedSlots = [],
   posts = [],
   dailyPostLimit = DEFAULT_DAILY_POST_LIMIT,
-  minIntervalHours = DEFAULT_MIN_INTERVAL_HOURS,
+  minIntervalHours = undefined,
 } = {}) {
   const { dateCompact, hour: actualHour } = getJstParts(now);
   const limit = Math.max(1, Number.parseInt(String(dailyPostLimit ?? DEFAULT_DAILY_POST_LIMIT), 10) || DEFAULT_DAILY_POST_LIMIT);
-  const intervalHours = Math.max(0, Number.parseFloat(String(minIntervalHours ?? DEFAULT_MIN_INTERVAL_HOURS)) || 0);
+  const autoDefaultInterval = limit >= 4 ? 2 : limit === 3 ? 3 : DEFAULT_MIN_INTERVAL_HOURS;
+  const parsedInterval =
+    minIntervalHours === undefined || minIntervalHours === null || String(minIntervalHours).trim() === ''
+      ? autoDefaultInterval
+      : Number.parseFloat(String(minIntervalHours));
+  const intervalHours = Number.isFinite(parsedInterval) && parsedInterval >= 0 ? parsedInterval : autoDefaultInterval;
   const dailyTotal = Math.max(
     Array.isArray(posts) ? posts.length : 0,
     Array.isArray(postedSlots) ? postedSlots.length : 0
@@ -270,7 +287,7 @@ export function shouldRunDailyQuotaNow({
     }
   }
 
-  const slot = !postedSlots.includes('am') ? 'am' : !postedSlots.includes('pm') ? 'pm' : 'am';
+  const slot = pickNextDailySlot(postedSlots, limit);
   return {
     shouldRun: true,
     slot,
@@ -294,7 +311,7 @@ function main() {
       postedSlots: dailyCounts.slots,
       posts: dailyState.posts,
       dailyPostLimit: process.env.DAILY_POST_LIMIT,
-      minIntervalHours: process.env.MIN_POST_INTERVAL_HOURS ?? DEFAULT_MIN_INTERVAL_HOURS,
+      minIntervalHours: process.env.MIN_POST_INTERVAL_HOURS,
     });
     console.log(JSON.stringify(decision));
     return;

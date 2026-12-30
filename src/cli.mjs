@@ -56,7 +56,8 @@ function parseArgs(argv) {
       continue;
     }
     if (a === '--slot') {
-      opts.slot = argv[++i] === 'pm' ? 'pm' : 'am';
+      const rawSlot = String(argv[++i] || '').trim().toLowerCase();
+      opts.slot = rawSlot === 'pm' || /^s\d+$/.test(rawSlot) ? rawSlot : 'am';
     } else if (a === '--dry-run') {
       opts.dryRun = true;
     } else if (a === '--live') {
